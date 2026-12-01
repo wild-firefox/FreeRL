@@ -10,13 +10,13 @@
 import torch
 import torch.nn.functional as F
 import gymnasium as gym
-from torch.utils.tensorboard import SummaryWriter
+import copy
 import os
 import time
+from torch.utils.tensorboard import SummaryWriter
 import numpy as np
 from torch import nn
-import copy
-from PPO2_utils import  mlp, Memory, gymEnvWrapper # PolicyEnvWrapper, load_npz
+from PPO2_utils import mlp, Memory, gymEnvWrapper, resume_scalar_writer
 from torch.distributions import Normal, Categorical
 from torch.distributions import Independent, kl_divergence
 from torch.nn.utils import parameters_to_vector, vector_to_parameters
@@ -115,6 +115,9 @@ class PPO:
         self.config = config
 
         self.device = torch.device("cuda" if torch.cuda.is_available() and config.get('use_gpu', False) else "cpu")
+        self.learn_iterations = 0
+        self.prior_env_steps = 0  # 续训时，按环境步记录的诊断曲线从 checkpoint 接着写
+        self.max_reward = -float('inf')
         
         self.P_model = PolicyModel(config).to(self.device)
         self.P = self.P_model.P
@@ -149,8 +152,10 @@ class PPO:
             torch.cuda.manual_seed_all(seed)
     
 
-    def load_model(self, path: str):
-        checkpoint = torch.load(path, map_location='cpu', weights_only=False)
+
+
+    def load_model(self, path: str, *, resume_training=False):
+        checkpoint = torch.load(path, map_location="cpu", weights_only=False)
         ## 解析存储地址
         self.config['log_dir'] = os.path.dirname(path)
 
@@ -158,28 +163,36 @@ class PPO:
         self.V.load_state_dict(checkpoint['V_state_dict'])
         self.optim.load_state_dict(checkpoint['optim_state_dict'])
         torch.set_rng_state(checkpoint['cpu_rng_state'])
-        if torch.cuda.is_available() and checkpoint['cuda_rng_state'] is not None:
+        if torch.cuda.is_available() and checkpoint.get('cuda_rng_state') is not None:
             torch.cuda.set_rng_state(checkpoint['cuda_rng_state'])
         np.random.set_state(checkpoint['numpy_rng_state'])
+        if resume_training:
+            # 旧 checkpoint 只记录了回合数，续训时从零开始统计新的学习次数。
+            self.learn_iterations = checkpoint.get('learn_iterations', 0)
+            self.prior_env_steps = checkpoint.get('env_steps', self.learn_iterations * self.config['PPO']['horizon'])
+            self.max_reward = checkpoint.get('max_reward', -float('inf'))
 
         iteration = checkpoint.get('iteration', 0)
         return iteration
 
     def save_model(self, path: str = None,iteration: int =0, name=''):
         '''
-        iteration: 
+        iteration:
             'best': 当前训练的episode数 以0开始
             'final': 总训练episode数 = 之后读取时要继续训练的开始episode数
         '''
 
         name = f'_{name}' if name != '' else ''
         self.model_pth = os.path.join(self.config["log_dir"] , f'model{name}.pth')
-        path = path if path is not None else self.model_pth 
+        path = path if path is not None else self.model_pth
 
         P_model = copy.deepcopy(self.P_model).to('cpu')
-        
+
         torch.save({
-            'iteration': iteration,  # <--- 新增：保存当前步数
+            'iteration': iteration,  # 已完成的回合数，兼容已有 checkpoint
+            'learn_iterations': self.learn_iterations,
+            'env_steps': self.prior_env_steps + getattr(self, 'step', 0),
+            'max_reward': self.max_reward,
             'P_state_dict': P_model.P.state_dict(),
             'V_state_dict': P_model.V.state_dict(),
             'optim_state_dict': self.optim.state_dict(),
@@ -189,7 +202,6 @@ class PPO:
         }, path)
         del P_model
 
-    
     def GAE(self,rewards, values, masks_1, masks_2, gamma, lam, last_value=None, MC=False,adv_norm=False):
         ''' 计算GAE优势函数 
         一般来说
@@ -273,10 +285,11 @@ class PPO:
         returns = returns.reshape(-1,1)
 
         # 三个分支共用采样策略、优势和回报目标。
-        if self.config['algo'] == 'TRPO':
-            return self.TRPO_learn(batch_states, batch_actions, old_dist, p_log_probs, advantages, returns)
-        if self.config['algo'] == 'TRPO_minibatch':
-            return self.TRPO_minibatch_learn(batch_states, batch_actions, old_dist, p_log_probs, advantages, returns)
+        if self.config['algo'] in ('TRPO', 'TRPO_minibatch'):
+            learn = self.TRPO_learn if self.config['algo'] == 'TRPO' else self.TRPO_minibatch_learn
+            metrics = learn(batch_states, batch_actions, old_dist, p_log_probs, advantages, returns)
+            self.learn_iterations += 1  # 整批完成一次更新，小批和线搜索不单独计数
+            return metrics
         
 
         ppo_mini_batch_size = self.config['PPO']['mini_batch_size']
@@ -325,6 +338,8 @@ class PPO:
                 torch.nn.utils.clip_grad_norm_(self.P.parameters(), 0.5)
                 torch.nn.utils.clip_grad_norm_(self.V.parameters(), 0.5)
                 self.optim.step()
+
+        self.learn_iterations += 1
 
     
     def trpo_action_dist(self, states):
@@ -479,6 +494,8 @@ class PPO:
         return {'actor_attempts': attempts, 'actor_accepted': accepted_steps,
                 'critic_updates': attempts, 'rollout_kl': actual_kl}
 
+
+
     def _init_logging(self ,resume: bool = False, start_iteration: int =0):
         '''
         resume: 是否是续训。如果是 True，则复用现有的 log_dir。
@@ -487,33 +504,38 @@ class PPO:
             # 新训练：创建新目录
             current_time = time.strftime("%Y%m%d-%H%M%S")
             ## 当前文件地址的父文件夹
-            current_dir = os.path.dirname(os.path.abspath(__file__)) + '/' 
+            current_dir = os.path.dirname(os.path.abspath(__file__)) + '/'
             self.config["log_dir"] = current_dir + self.config["log_dir"] + '/' + self.config['algo'] + '/' + current_time
             self.config["log_dir"] = os.path.abspath(self.config["log_dir"])
         else:
             # 续训：log_dir 已经在 load_model 里被设置成了 checkpoint 所在的目录
             print(f"Resuming logging in existing directory: {self.config['log_dir']}")
-        
-        os.makedirs(self.config["log_dir"] , exist_ok=True)
-        # purge_step: 如果 TensorBoard 发现步数冲突，会清除该步数之后的记录，防止曲线乱跳（均会清除start_iteration之后的内容）
-        self.writer = SummaryWriter(log_dir=self.config["log_dir"] ,purge_step=start_iteration) 
-        
-        print("Logging to:", self.config["log_dir"])
-        
 
-        self.max_reward = -float('inf')
+        os.makedirs(self.config["log_dir"] , exist_ok=True)
+        if resume:
+            by_iteration = self.config.get('num_iterations') is not None
+            next_eval = self.learn_iterations + 1 if by_iteration else start_iteration + 1
+            if by_iteration and self.learn_iterations == 0:
+                next_eval = 0  # train 将重新评估初始策略
+            next_diagnostic = self.learn_iterations + 1 if by_iteration else self.prior_env_steps + 1
+            self.writer = resume_scalar_writer(self.config["log_dir"], start_iteration, next_eval, next_diagnostic)
+        else:
+            self.writer = SummaryWriter(log_dir=self.config["log_dir"])
+
+        print("Logging to:", self.config["log_dir"])
+
+
         self.eval_history = []
 
         # 保存配置文件
         self.save_config()
-    
+
     def save_config(self, path: str= None):
         path = path if path is not None else f"{self.config['log_dir']}/config.json"
         import json
         with open(path, 'w') as f:
             json.dump(self.config, f, indent=4)
 
-    
     def explore_env(self, env_wrapper):
 
         #while episode_num < max_episodes:
@@ -548,9 +570,10 @@ class PPO:
                 self.writer.add_scalar('Episode Reward', self.episode_reward, self.episode_num)
                 self.train_return.append(self.episode_reward)
                 self.episode_num += 1
-                print(f"Episode {self.episode_num}/{self.max_episodes}, Reward: {self.episode_reward}")
+                target = f"/{self.max_episodes}" if self.max_episodes is not None else ""
+                print(f"Episode {self.episode_num}{target}, Reward: {self.episode_reward}")
                 
-                if (self.episode_num) >= self.max_episodes:
+                if self.max_episodes is not None and self.episode_num >= self.max_episodes:
                     if self.config['algo'] not in ('TRPO', 'TRPO_minibatch'):
                         return None
                 else:
@@ -568,85 +591,107 @@ class PPO:
                 }
                 return batch
 
+
     def train_init(self, env_wrapper, num_episodes, model_path: str = None):
         """训练前的初始化工作"""
         if model_path is not None and os.path.exists(model_path):
-            start_iter = self.load_model(model_path)
+            start_iter = self.load_model(model_path, resume_training=True)
             resume = True
         else:
             resume = False
             start_iter = 0
+            self.learn_iterations = 0
+            self.prior_env_steps = 0
+            self.max_reward = -float('inf')
 
         self._init_logging(resume=resume, start_iteration=start_iter)
 
         self.horizon = self.config['PPO']['horizon']
         self.max_episodes = num_episodes
+        self.eval_interval = (self.config['iteration_eval']['interval'] if num_episodes is None
+                              else self.config['PPO']['eval_interval'])
 
         self.episode_num = start_iter
         self.step = 0
         self.episode_reward = 0.0
         self.train_return = []
-        
+
         self.state = env_wrapper.reset()
-        self.memory = Memory(fields=('state', 'action', 'reward', 'mask_1', 'mask_2')) 
+        self.memory = Memory(fields=('state', 'action', 'reward', 'mask_1', 'mask_2'))
 
     def eval_and_save(self, env_wrapper):
-        """在训练循环中评估和保存模型"""
-        if self.config['PPO']['eval_interval'] > 0 and self.episode_num % self.config['PPO']['eval_interval'] == 0 and self.episode_num > 0:
-            avg_reward = self.evaluate(env_wrapper, self.config['PPO']['eval_episodes'])
-            self.writer.add_scalar('Eval/Average Return', avg_reward, self.episode_num)
-            self.eval_history.append((self.episode_num, avg_reward))
-            if avg_reward > self.max_reward:
-                self.max_reward = avg_reward
-                self.save_model(name='best', iteration=self.episode_num)
-                self.writer.add_scalar('Eval/Best Return', self.max_reward, self.episode_num)
-                print(f"New best model saved with average return: {self.max_reward}")
+        if self.max_episodes is None:
+            step = self.learn_iterations
+        else:
+            step = self.episode_num
+            if step == 0:
+                return
+
+        if self.eval_interval <= 0 or step % self.eval_interval != 0:
+            return
+        avg_reward = self.evaluate(env_wrapper, self.config['PPO']['eval_episodes'])
+        self.writer.add_scalar('Eval/Average Return', avg_reward, step)
+        self.eval_history.append((step, avg_reward))
+        if avg_reward > self.max_reward:
+            self.max_reward = avg_reward
+            self.save_model(name='best', iteration=self.episode_num)
+            self.writer.add_scalar('Eval/Best Return', avg_reward, step)
+            print(f"New best model saved with average return: {avg_reward}")
 
     def train_post(self, env_wrapper):
         """训练结束后的收尾工作"""
-        self.save_model(name='final', iteration=self.max_episodes) 
-        for_best_model_eval = self.config['PPO']['eval_interval'] > 0 and os.path.exists(
+        self.save_model(name='final', iteration=self.episode_num)
+        for_best_model_eval = self.eval_interval > 0 and os.path.isfile(
             os.path.join(self.config['log_dir'], 'model_best.pth'))
         self.evaluate(env_wrapper, 10, for_best_model_eval=for_best_model_eval,for_eval_data=self.config['collect_eval_data'])
 
-    
-    def train(self, env_wrapper, num_episodes, model_path: str = None):
-        """PPO 独立训练的完整流程"""
-        import copy
+    def train(self, env_wrapper, num_episodes=None, model_path: str = None, *, num_iterations=None):
+        """二选一：训练到指定回合数，或训练到累计完成 N 次 PPO_learn。"""
+        if (num_episodes is None) == (num_iterations is None):
+            raise ValueError("Specify exactly one of num_episodes and num_iterations")
+        if num_iterations is not None and (type(num_iterations) is not int or num_iterations < 1):
+            raise ValueError("num_iterations must be a positive integer")
+        self.config.update(num_episodes=num_episodes, num_iterations=num_iterations)
         self.train_env = env_wrapper
         self.eval_env = copy.deepcopy(env_wrapper)
 
         self.train_init(self.train_env, num_episodes, model_path)
 
-        while self.episode_num < self.max_episodes:
-            batch = self.explore_env(self.train_env)
-            if batch is None:
-                break
+        try:
+            if num_iterations is not None and self.learn_iterations == 0:
+                self.eval_and_save(self.eval_env)  # 第 0 次是更新前的基线
+            while num_iterations is None or self.learn_iterations < num_iterations:
+                if num_episodes is not None and self.episode_num >= num_episodes:
+                    break
+                batch = self.explore_env(self.train_env)
+                if batch is None:
+                    break
 
-            last_value = self.value(torch.as_tensor(self.state, dtype=torch.float32).unsqueeze(0)).squeeze().to(self.device)
-            metrics = self.PPO_learn(batch, last_value)
-            if self.config['algo'] == 'TRPO_minibatch':
-                for key, value in metrics.items():
-                    self.writer.add_scalar(f'TRPO_minibatch/{key}', value, self.step)
-            
-            self.eval_and_save(self.eval_env)
+                last_value = self.value(torch.as_tensor(self.state, dtype=torch.float32).unsqueeze(0)).squeeze().to(self.device)
+                metrics = self.PPO_learn(batch, last_value)
+                if self.config['algo'] == 'TRPO_minibatch':
+                    # 小批 TRPO 返回整次更新的诊断指标。回合模式沿用环境步横轴。
+                    step = self.learn_iterations if num_iterations is not None else self.prior_env_steps + self.step
+                    for key, value in metrics.items():
+                        self.writer.add_scalar(f"{self.config['algo']}/{key}", value, step)
+                self.eval_and_save(self.eval_env)
+                self.memory.clear()
 
-            self.memory.clear()
-            
-        self.train_post(self.eval_env)
-                
-    
+            self.train_post(self.eval_env)
+        finally:
+            self.writer.close()
+
     def evaluate(self, env_wrapper, num_episodes: int,for_best_model_eval=False,best_model_path=None,for_eval_data=False) -> float:
         if for_best_model_eval:
             best_model_path = best_model_path if best_model_path is not None else os.path.join(self.config["log_dir"] , 'model_best.pth')
             self.load_model(best_model_path)
             env_wrapper.reproducible = False  # 评估最好模型时不固定随机种子
-        
+
         if for_eval_data:
             states = []
             actions = []
-            env_wrapper.reproducible = False 
-        
+            env_wrapper.reproducible = False
+
         total_reward = []
         total_step = []
         for episode in range(num_episodes):
@@ -654,20 +699,20 @@ class PPO:
             done = False
             episode_reward = 0.0
             episode_steps = 0
-            
+
             while not done:
 
                 state_tensor = torch.as_tensor(state, dtype=torch.float32).unsqueeze(0)
                 action = self.pi(state_tensor,return_mean=True).squeeze(0).detach()
                 if for_eval_data:
-                    states.append(state.cpu().numpy())  
+                    states.append(state.cpu().numpy())
                     actions.append(action.cpu().numpy())
                 next_state, reward, done, info = env_wrapper.step(state, action)
                 episode_reward += reward
                 episode_steps += 1
                 state = next_state
 
-                
+
             total_reward.append(episode_reward.cpu().numpy())
             total_step.append(episode_steps)
         #avg_reward_step = [reward/step for reward, step in zip(total_reward, total_step)]
@@ -678,17 +723,17 @@ class PPO:
         if for_best_model_eval:
             episode_avg_rewards = sum(total_reward) / num_episodes
             np.savez(os.path.join(self.config["log_dir"] , 'eval_rewards.npz'), episode_rewards=total_reward, episode_avg_rewards=episode_avg_rewards)
-            return episode_avg_rewards , total_reward  
+            return episode_avg_rewards , total_reward
 
         return np.mean(total_reward)
-    
+
 if __name__ == "__main__":
 
     '''
     直接专用终端运行
     FreeRL> python PPO_reconstruct_file/PPO2_trpo.py
     '''
-    from config import PPO_COBFIG
+    from config import PPO_COBFIG, TRAIN_ITERATIONS
 
     
 
@@ -699,7 +744,7 @@ if __name__ == "__main__":
     env_wrapper = gymEnvWrapper(env, PPO_COBFIG)
 
     ppo = PPO(PPO_COBFIG)
-    ppo.train(env_wrapper, num_episodes=500)
+    ppo.train(env_wrapper, num_iterations=TRAIN_ITERATIONS[PPO_COBFIG['id']])
 
     #ppo.evaluate(env_wrapper, num_episodes=10, for_best_model_eval=True,best_model_path='logs/Pendulum-v1/GAIL/20251218-111642/model_best.pth')
     ###

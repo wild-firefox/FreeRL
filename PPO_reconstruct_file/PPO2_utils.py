@@ -6,6 +6,36 @@ import random
 from collections import namedtuple
 
 import numpy as np
+from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+from torch.utils.tensorboard import SummaryWriter
+
+
+def resume_scalar_writer(log_dir, next_episode, next_eval, next_diagnostic=None):
+    """从 checkpoint 续写同一个 run。三个参数分别是各横轴上允许重写的第一步。"""
+    events = EventAccumulator(log_dir, size_guidance={"scalars": 0}).Reload()
+    history = {tag: events.Scalars(tag) for tag in events.Tags()["scalars"]}
+    cutoffs = {}
+    for tag in history:
+        if tag == "Episode Reward":
+            cutoffs[tag] = next_episode
+        elif tag.startswith("TRPO_minibatch/") and next_diagnostic is not None:
+            cutoffs[tag] = next_diagnostic
+        else:
+            cutoffs[tag] = next_eval
+
+    # TensorBoard 的 purge_step 对整个 run 生效。回退到旧 checkpoint 时，
+    # 先清除失效点，再把其它横轴上仍有效的点按原时间戳写回。
+    purge_step = min((p.step for tag, points in history.items() for p in points
+                      if p.step >= cutoffs[tag]), default=None)
+    writer = SummaryWriter(log_dir=log_dir, purge_step=purge_step)
+    if purge_step is not None:
+        for tag, points in history.items():
+            for p in points:
+                if purge_step <= p.step < cutoffs[tag]:
+                    writer.add_scalar(tag, p.value, p.step, walltime=p.wall_time)
+    return writer
+
+
 '''
 此文件部分内容copy from TD-MPC2 common文件夹下 layers.py
 '''
@@ -100,8 +130,8 @@ class gymEnvWrapper:
         #print(f"Environment reproducibility set to {self._reproducible}. Seed is now: {self.seed}")
 
 
-    def reset(self,): ## TODO
-        state = self.env.reset(seed = self.seed)[0]
+    def reset(self):
+        state = self.env.reset(seed=self.seed)[0]
         if self.config['normalize_obs']:
             # 归一state 到[-1,1]：处理 inf 边界
             low = self.env.observation_space.low

@@ -39,3 +39,4 @@ test copy.py
 /GNN_RL/
 */logs/
 */__pycache__/
+/PPO_reconstruct_file/PPO2_trgppo_lookup.py

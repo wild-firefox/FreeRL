@@ -1,4 +1,7 @@
 import os
+
+# 批量训练入口先加载 config，再导入 PyTorch。空闲的 OpenMP 线程被动等待。
+os.environ['OMP_WAIT_POLICY'] = 'PASSIVE'
 current_dir = os.path.dirname(os.path.abspath(__file__))
 
 # 将需要复用的值存入变量
@@ -17,6 +20,8 @@ a_dim = {
 }
 
 algo = "PPO" # 文件夹名 可换
+TRAIN_ITERATIONS = {'CartPole-v1': 100, 'Pendulum-v1': 100, 'BipedalWalker-v3': 2000}
+TRAIN_WORKERS = 2  # 批量实验同时运行的独立训练进程数，每组占一个进程
 
 
 PPO_COBFIG = {
@@ -27,9 +32,11 @@ PPO_COBFIG = {
     'seed': 100,#42,
     'env_reproducible': True, # True 时 训练效果可复现
     'collect_eval_data': True,
+    'iteration_eval': {'interval': 1},  # 按迭代训练时，每完成几次 PPO_learn 做一次评估
 
     'num_workers': 1,
-    'use_gpu': True,  # 确保启用GPU
+    'use_gpu': False,
+    'cpu_threads': 1,  # 每个 CPU 训练进程内的 PyTorch 计算线程数
 
 
     'normalize_obs': False, # 是否归一化obs 到[-1,1]，如果环境obs空间有inf边界，建议设置为False
@@ -72,7 +79,7 @@ PPO_COBFIG = {
         'gamma': 0.99,
         'lam': 0.95,
         'clip_epsilon': 0.2,
-        'K_epochs': 16, #10,
+        'K_epochs': 6, #10,
         'value_loss_coef': 1,
         'ent_weight': 0.01,
         'mini_batch_size': 256,#64,
