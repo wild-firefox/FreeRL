@@ -12,6 +12,8 @@ AGENT_MODULES = {
     "TRGPPO": "PPO2_trgppo",
     "TRGPPO_new_old": "PPO2_trgppo",
     "TRGPPO_lookup": "PPO2_trgppo_lookup",
+    "PPO_lr_decay": "PPO2",
+    "TRGPPO_lr_decay": "PPO2_trgppo",
 }
 
 
@@ -40,7 +42,8 @@ def main():
                                      by_iteration=False, batch_name=f"batch_{algo}"))
         return 0 if all(results) else 1
 
-    algorithms = args.algo or (AGENT_MODULES if args.by_iteration else ["TRGPPO"])
+    default_comparison = ("PPO", "TRGPPO", "TRGPPO_new_old", "TRGPPO_lookup")
+    algorithms = args.algo or (default_comparison if args.by_iteration else ["TRGPPO"])
     budgets = TRAIN_ITERATIONS if args.by_iteration else EPISODES
     success = run_batch(train_one, {algo: AGENT_MODULES[algo] for algo in algorithms},
                         {args.env: budgets[args.env]} if args.env else budgets,

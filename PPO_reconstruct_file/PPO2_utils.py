@@ -18,7 +18,7 @@ def resume_scalar_writer(log_dir, next_episode, next_eval, next_diagnostic=None)
     for tag in history:
         if tag == "Episode Reward":
             cutoffs[tag] = next_episode
-        elif tag.startswith("TRPO_minibatch/") and next_diagnostic is not None:
+        elif tag.startswith(("TRPO_minibatch/", "LearningRate/")) and next_diagnostic is not None:
             cutoffs[tag] = next_diagnostic
         else:
             cutoffs[tag] = next_eval

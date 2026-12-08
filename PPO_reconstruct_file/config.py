@@ -23,6 +23,12 @@ algo = "PPO" # 文件夹名 可换
 TRAIN_ITERATIONS = {'CartPole-v1': 100, 'Pendulum-v1': 100, 'BipedalWalker-v3': 2000}
 TRAIN_WORKERS = 2  # 批量实验同时运行的独立训练进程数，每组占一个进程
 
+# Walker 控制变量实验。horizon 仍表示所有采样环境合计的步数。
+WALKER_ABLATION = {
+    'lr_decay': False, 'tanh_mean': True, 'tanh_action': False,
+    'num_envs': 1, 'gae_segment_steps': None,
+}
+
 
 PPO_COBFIG = {
     # 训练id
@@ -75,6 +81,8 @@ PPO_COBFIG = {
 
         'p_lr': 3e-4, #1e-3,
         'v_lr': 3e-4, #1e-3,
+        # PPO_lr_decay 和 TRGPPO_lr_decay 共用参考实验的初始学习率和分段长度（训练环境步）。
+        'reference_lr_decay': {'initial_lr': 3e-4, 'block_steps': 262144},
         'horizon': 2048,
         'gamma': 0.99,
         'lam': 0.95,

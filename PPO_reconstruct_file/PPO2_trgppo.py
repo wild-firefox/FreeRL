@@ -115,7 +115,7 @@ class PPO(BasePPO):
         self.learn_iterations = 0
         self.max_reward = -float('inf')
         algo = config.get('algo', 'PPO').upper()
-        self.use_trgppo = algo in ('TRGPPO', 'TRGPPO_NEW_OLD')
+        self.use_trgppo = algo in ('TRGPPO', 'TRGPPO_NEW_OLD', 'TRGPPO_LR_DECAY')
         self.reverse_gaussian_kl = algo == 'TRGPPO_NEW_OLD' and not config.get('discrete', False)
         if self.use_trgppo:
             trg = config.setdefault('TRGPPO', {})

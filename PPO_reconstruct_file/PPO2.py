@@ -106,6 +106,17 @@ class PolicyModel(nn.Module):
         v_out = self.V(s)
         return v_out
     
+def reference_learning_rate(env_steps, initial_lr, block_steps):
+    """复现 gym_benchmark/train_long.py，env_steps 是本批采样前已完成的训练环境步数。"""
+    # 从第 1 个 block 末开始线性衰减，降到初始值的 10% 后保持。
+    first_factor = max(0.1, 1 - max(env_steps - block_steps, 0) / block_steps)
+    # 从第 9 个 block 末到第 12 个 block 末，再线性降到上一个平台的 10%。
+    progress = min(1, max(env_steps - 9 * block_steps, 0) / (3 * block_steps))
+    # 第 16 个 block 末之后，分母随训练步数继续增长。
+    tail_divisor = 1 + max(env_steps - 16 * block_steps, 0) / block_steps
+    return initial_lr * first_factor * (1 - 0.9 * progress) / tail_divisor
+
+
 class PPO:
     eval_by_episode = False  # 基础 PPO 的评估横轴始终是学习迭代次数
 
@@ -163,6 +174,7 @@ class PPO:
         if resume_training:
             # 旧 checkpoint 只记录了回合数，续训时从零开始统计新的学习次数。
             self.learn_iterations = checkpoint.get('learn_iterations', 0)
+            self.step = checkpoint.get('training_env_steps', self.learn_iterations * self.config['PPO']['horizon'])
             self.max_reward = checkpoint.get('max_reward', -float('inf'))
 
         iteration = checkpoint.get('iteration', 0)
@@ -184,6 +196,7 @@ class PPO:
         torch.save({
             'iteration': iteration,  # 已完成的回合数，兼容已有 checkpoint
             'learn_iterations': self.learn_iterations,
+            'training_env_steps': getattr(self, 'step', 0),
             'max_reward': self.max_reward,
             'P_state_dict': P_model.P.state_dict(),
             'V_state_dict': P_model.V.state_dict(),
@@ -349,7 +362,8 @@ class PPO:
             next_eval = start_iteration + 1 if self.eval_by_episode and not by_iteration else self.learn_iterations + 1
             if by_iteration and self.learn_iterations == 0:
                 next_eval = 0  # train 将重新评估初始策略
-            self.writer = resume_scalar_writer(self.config["log_dir"], start_iteration, next_eval)
+            self.writer = resume_scalar_writer(self.config["log_dir"], start_iteration, next_eval,
+                                               next_diagnostic=self.learn_iterations + 1)
         else:
             self.writer = SummaryWriter(log_dir=self.config["log_dir"])
         
@@ -408,7 +422,7 @@ class PPO:
                 self.state = env_wrapper.reset()
                 self.episode_reward = 0.0
             
-            if self.step % self.horizon == 0:
+            if len(self.memory) == self.horizon:
                 mem = self.memory.sample()
                 batch = {
                     'states': torch.stack(mem.state).to(self.device),
@@ -428,6 +442,7 @@ class PPO:
             resume = False
             start_iter = 0
             self.learn_iterations = 0
+            self.step = 0
             self.max_reward = -float('inf')
 
         self._init_logging(resume=resume, start_iteration=start_iter)
@@ -438,7 +453,6 @@ class PPO:
                               else self.config['PPO']['eval_interval'])
 
         self.episode_num = start_iter
-        self.step = 0
         self.episode_reward = 0.0
         self.train_return = []
         
@@ -477,6 +491,7 @@ class PPO:
         self.eval_env = copy.deepcopy(env_wrapper)
 
         self.train_init(self.train_env, num_episodes, model_path)
+        use_lr_decay = self.config['algo'].upper() in ('PPO_LR_DECAY', 'TRGPPO_LR_DECAY')
 
         try:
             if num_iterations is not None and self.learn_iterations == 0:
@@ -484,12 +499,18 @@ class PPO:
             while num_iterations is None or self.learn_iterations < num_iterations:
                 if num_episodes is not None and self.episode_num >= num_episodes:
                     break
+                if use_lr_decay:
+                    lr = reference_learning_rate(self.step, **self.config['PPO']['reference_lr_decay'])
+                    for group in self.optim.param_groups:  # Actor 和 Critic 使用同一学习率
+                        group['lr'] = lr
                 batch = self.explore_env(self.train_env)
                 if batch is None:
                     break
 
                 last_value = self.value(torch.as_tensor(self.state, dtype=torch.float32).unsqueeze(0)).squeeze().to(self.device)
                 self.PPO_learn(batch, last_value)
+                if use_lr_decay:
+                    self.writer.add_scalar('LearningRate/ActorAndCritic', lr, self.learn_iterations)
                 self.eval_and_save(self.eval_env)
                 self.memory.clear()
 

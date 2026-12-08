@@ -38,5 +38,7 @@ test copy.py
 /GNN_RL/logs
 /GNN_RL/
 */logs/
+/PPO_reconstruct_file/experience/walker/logs/
+/PPO_reconstruct_file/experience/walker/__pycache__/
 */__pycache__/
 /PPO_reconstruct_file/PPO2_trgppo_lookup.py
