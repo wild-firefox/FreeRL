@@ -11,14 +11,15 @@ COHORTS=[
     ('human',5,'early','Humanoid-v5','pdarl 论文 PPO','100 万步','仅预算接近，论文取末 5 个评估点，误差为 2 SEM'),
     ('human',3,'score','Humanoid-v5','SLM-Lab PPO','1000 万','全量筛选。公开 MA 预算约两倍，未核实 500 万步同口径成绩'),
     ('human',5,'score','Humanoid-v5','SLM-Lab PPO','1000 万','五种子子集。公开 MA 预算约两倍，限作背景'),
-    ('grid',3,'score','MultiRoom-N6','SB3 PPO · DMGT 论文',None,'公开基线为 200 万步，误差跨测试回合。Count 只成功 1/90'),
+    ('grid',3,'score','MultiRoom-N6','SB3 PPO · DMGT 论文',None,'种子 0–2。公开基线为 200 万步，误差跨测试回合'),
+    ('grid',5,'score','MultiRoom-N6','SB3 PPO · DMGT 论文',None,'种子 0–4。固定复评覆盖 30 张地图，每个方案共 150 局'),
     ('sea',3,'score','Seaquest-v5','CleanRL JAX + EnvPool',None,'同名 W&B 运行约 1,000 万步，预处理和评价不同'),
     ('shift',5,'score',None,'SB3',None,'同版本、同预算、同地图、同种子复跑。只按源图选择'),
     ('shift',5,'transfer_score',None,'SB3',None,'只用 DistShift1 选配置，DistShift2 只测冻结后的迁移表现'),
     ('lunar',3,'score','LunarLander-v3','SB3 社区模型',None,'步数接近。单个公开模型 20 回合的 SD'),
     ('lunar',5,'score','LunarLander-v3','SB3 社区模型',None,'五种子复核。公开成绩沿用上行，未重新训练'),
     ('walker',3,'score','BipedalWalker-v3','SB3 模型卡',None,'公开模型训练目标更多，误差按模型卡口径'),
-    ('walker',5,'score','BipedalWalker-v3','SB3 模型卡',None,'候选只有两项，均未超过 P4。单项差值见附录 A')
+    ('walker',5,'score','BipedalWalker-v3','SB3 模型卡',None,'各候选均未超过 P4。单项差值见附录 A')
 ]
 
 
@@ -32,11 +33,12 @@ def recommendation(env,metric,n,leaders):
             'grid':'先检查探索与记忆', 'sea':'优先试 CNN', 'shift':'另留新地图验证'}[env]
 
 
-def comparison_groups(interactive):
+def comparison_groups(interactive,grid_count):
     """正式表使用预设队列。交互页还支持各训练种子，以及 DistShift 的前三个种子。"""
     for spec in COHORTS:
         env,n,metric,*_=spec
-        full=3 if env in ('grid','sea') else 5
+        full=grid_count if env=='grid' else (3 if env=='sea' else 5)
+        if n>full: continue
         yield spec,list(range(n))
         if not interactive or n!=full: continue
         if env=='shift': yield spec,[0,1,2]
@@ -44,10 +46,14 @@ def comparison_groups(interactive):
             yield spec,[seed]
 
 
+def win_tie_loss(gap):
+    return f'{sum(gap>0)} / {sum(gap==0)} / {sum(gap<0)}'
+
+
 def compare(runs,interactive=False):
     public=records(DATA/'benchmarks.csv')
     result=[]
-    for spec,seeds in comparison_groups(interactive):
+    for spec,seeds in comparison_groups(interactive,len(group(runs,'grid')['P4'])):
         env,_,key,task,source,budget,why=spec
         n=len(seeds)
         if n==1:
@@ -92,7 +98,7 @@ def compare(runs,interactive=False):
         digits=5 if env=='grid' else 4 if env=='shift' else 2
         if scores is not None:
             gap=scores-ref
-            win=f'{sum(gap>0)} / {sum(gap==0)} / {sum(gap<0)}'
+            win=win_tie_loss(gap)
             diff=f'{gap.mean():+.{digits}f}'
             selected=fmt(scores,digits)
         else:
@@ -106,6 +112,59 @@ def compare(runs,interactive=False):
                      p4=fmt(ref,digits),best=winners or ('无' if options else '无可比配置'),score=selected,difference=diff,win_tie_loss=win,
                      note=why,refvalues=ref,values=scores,library_values=values(source) if source=='SB3' else None))
     return result
+
+
+def cnn_five_seed_rows(runs,extension,paired):
+    """CNN 两个预算展示同一批种子，不参与基于 MLP84 的选优或胜负统计。"""
+    cnn=group(runs,'sea').get('CNN84',[])
+    if [r['seed'] for r in cnn]!=list(range(5)):
+        return
+    assert all(r['steps']*2048==paired['steps'] and len(r['fixed'])==30 for r in cnn)
+    assert [r['seed'] for r in extension]==list(range(5))
+    for extended,rows in [(False,cnn),(True,extension)]:
+        if not all(r['done'] for r in rows):
+            continue
+        assert all(len(r['fixed'])==30 for r in rows)
+        updates=4883 if extended else 2442
+        if extended:
+            assert all(base['steps']+len(r['suffix'])==updates for base,r in zip(cnn,rows,strict=True))
+        scores=np.array([np.mean(r['fixed']) for r in rows])
+        yield dict(paired,metric='extended' if extended else 'score',steps=updates*2048,
+                   seeds=5,seed_ids='0,1,2,3,4',arms=0,selected_algos='',best='—',
+                   p4='—',refvalues=None,values=scores,score=fmt(scores),
+                   difference='—',win_tie_loss='—',row_type='cnn_only',
+                   recommendation='查看延长训练' if extended else '待补 MLP84',
+                   note=('同一批种子延长训练，MLP84 未跑到该预算' if extended else
+                         'MLP84 仅有种子 0–2，五种子 CNN 单列，不参与选优'))
+
+
+def report_comparisons(runs,extension):
+    """保留交互台原有的配对筛选，给三方表和散点图补充独立读数。"""
+    rows=[]
+    for paired in compare(runs):
+        paired['row_type']='paired'
+        rows.append(paired)
+        if paired['env']=='sea':
+            rows.extend(cnn_five_seed_rows(runs,extension,paired))
+    for row in rows:
+        # 无入选方案时标明改用 P4。并列且逐种子读数不同则不任取其一。
+        use_p4=row['row_type']=='paired' and not row['selected_algos']
+        scores=row['refvalues'] if use_p4 else row['values']
+        row['public_comparison_algo']='P4' if use_p4 else ('CNN84' if row['row_type']=='cnn_only' else row['selected_algos'])
+        row['public_difference']=row['public_win_tie_loss']='—'
+        if scores is None or row['public_score'] in ('—','待完成'):
+            continue
+        digits={'grid':5,'shift':4}.get(row['env'],2)
+        if row['library_values'] is not None:
+            gap=scores-row['library_values']
+            delta=gap.mean()
+            row['public_win_tie_loss']=win_tie_loss(gap)
+        else:
+            # 公开摘要只有均值和可选的误差，无法还原各训练种子的结果。
+            published=float(row['public_score'].split('±',1)[0].replace(',',''))
+            delta=scores.mean()-published
+        row['public_difference']=f'{delta:+.{digits}f}'
+    return rows
 
 
 def task_label(row):
@@ -124,14 +183,26 @@ def comparison_table(rows):
                 out.update({f'{key}_seed_{i}':v for i,v in enumerate(row[attr])})
         data.append(out)
         ref=f"[{row['library']}]({row['url']})" if row['url'] else '—'
-        budget=f"{row['steps']:,} 步<br>n={row['seeds']} · 候选 {row['arms']}"
+        cnn_only=row['row_type']=='cnn_only'
+        scope='CNN 单列' if cnn_only else f"候选 {row['arms']}"
+        budget=f"{row['steps']:,} 步<br>n={row['seeds']} · {scope}"
         outside='无对应预算' if ref=='—' else f"{ref}<br>{row['public_score']}<br>{row['public_budget']}"
         selected=f"{row['best']}<br>**{row['score']}**"
-        if not row['selected_algos']: selected=row['best']
+        if cnn_only:
+            selected=f"{label('sea','CNN84')}<br>**{row['score']}**"
+        elif not row['selected_algos']:
+            selected=row['best']
         diff=f"{row['difference']}<br>{row['win_tie_loss']}" if row['difference']!='—' else '—'
-        output.append([task_label(row),budget,outside,row['p4'],selected,diff,row['recommendation']])
+        public=row['public_difference']
+        if row['public_comparison_algo']=='P4':
+            public+='<br>用 P4 比较'
+        if row['public_win_tie_loss']!='—':
+            public+='<br>'+row['public_win_tie_loss']
+        advice='[查看延长训练](#sea-budget)' if row['metric']=='extended' else row['recommendation']
+        output.append([task_label(row),budget,outside,row['p4'],selected,public,diff,advice])
     write_csv('comparison.csv',data)
-    return table(['任务','FreeRL 步数与样本','公开实现或复跑','P4 固定 30','最优 Trick 组合','差及胜 / 平 / 负','最终推荐'],output)
+    return table(['任务','FreeRL 步数<br>与训练种子','公开实现或复跑','P4 固定 30','Trick 方案 · 固定 30',
+                  '相比公开成绩<br>或同预算复跑','相比 P4<br>胜 / 平 / 负','最终推荐'],output)
 
 
 def seed_review(runs,rows):
@@ -239,27 +310,29 @@ def comparison_plot(rows):
         b.axis('off')
         e=r['env']
         a.set_title(f"{task_label(r)}     ·     {r['steps']:,} 步     ·     n = {r['seeds']}",loc='left',fontsize=11)
-        labels=['P4',r['best'] if len(r['best'])<32 else f"并列 {r['best'].count(' / ')+1} 组"]
-        if e=='sea': labels[0]='P4 · MLP84'
-        series=[r['refvalues'],r['values']]
-        if not r['selected_algos']:
-            labels.pop()
-            series.pop()
+        series=[]
+        if r['refvalues'] is not None:
+            series.append(('P4 · MLP84' if e=='sea' else 'P4',r['refvalues'],INK))
+        if r['values'] is not None:
+            name=label('sea','CNN84') if r['row_type']=='cnn_only' else r['best']
+            series.append((name if len(name)<32 else f"并列 {name.count(' / ')+1} 组",r['values'],TEAL))
         if r['library_values'] is not None:
-            labels.append('SB3 · 同预算复跑')
-            series.append(r['library_values'])
-        for j,v in enumerate(series):
-            if v is None: continue
-            c=BLUE if labels[j].startswith('SB3') else (INK if j==0 else TEAL)
+            series.append(('SB3 · 同预算复跑',r['library_values'],BLUE))
+        for j,(_,v,c) in enumerate(series):
             a.errorbar(v.mean(),j,xerr=v.std(ddof=1),color=c,capsize=4,fmt='|',ms=14,lw=1.4)
             for s,value in enumerate(v):
                 a.scatter(value,j+(s-(len(v)-1)/2)*.086,s=22,marker=MARKS[s],color=c,zorder=3)
-        a.set(yticks=range(len(series)),yticklabels=labels,ylim=(len(series)-.54,-.46))
+        a.set(yticks=range(len(series)),yticklabels=[item[0] for item in series],ylim=(len(series)-.54,-.46))
         a.margins(x=.09)
         a.tick_params(axis='both',labelsize=9)
         grid(a)
-        info=f"入选组    {r['score']}        差    {r['difference']}" if r['selected_algos'] else "最优 Trick 组合    无    ·    保留 P4"
-        b.text(.01,.83,f"P4    {r['p4']}        {info}",fontsize=10,weight='bold')
+        if r['row_type']=='cnn_only':
+            info=f"CNN    {r['score']}      相比公开 {r['public_difference']}      相比 P4  —"
+        elif r['selected_algos']:
+            info=f"入选组    {r['score']}      相比公开 / 复跑 {r['public_difference']}      相比 P4 {r['difference']}"
+        else:
+            info=f"保留 P4    {r['p4']}      相比公开 {r['public_difference']}"
+        b.text(.01,.83,info,fontsize=10,weight='bold')
         outside='参照    '+r['library']+'     '+r['public_score']+'     '+r['public_budget'] if r['url'] else '未核实同预算公开值'
         b.text(.01,.50,outside,color=BLUE,fontsize=10)
         b.text(.01,.13,r['note'],color='#526779',fontsize=9.5)

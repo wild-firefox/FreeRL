@@ -19,7 +19,7 @@ from resources import resources, plot_resources
 from coverage_plan import coverage_plan
 from contrasts import contrasts
 from task_math import task_math, task_math_notes
-from comparison import compare, comparison_plot, comparison_table, seed_review, transfer_rows, transfer_plot, transfer_summary, shift_replay
+from comparison import compare, report_comparisons, comparison_plot, comparison_table, seed_review, transfer_rows, transfer_plot, transfer_summary, shift_replay
 from tables import sections, table, load
 from vecenv import vecenv_section
 from markdown import markdown
@@ -135,18 +135,29 @@ def main():
     if args.refresh or not (DATA/'checks.json').exists():
         (DATA/'checks.json').write_text(json.dumps(refresh_kl(),ensure_ascii=False,indent=2),encoding='utf8')
     snap,scores=load()
+    if args.refresh:
+        from verify_multiroom import verify_runs
+        # 训练种子增加时，重新核对训练 / 在线评估 / 固定复评地图的重合情况。
+        verified={int(r['seed']):int(r['train_resets_checked']) for r in records(DATA/'multiroom_resets.csv')}
+        expected={}
+        for r in snap['runs']:
+            if r['env']=='grid' and r['algo']!='VecEnv':
+                expected[r['seed']]=max(expected.get(r['seed'],0),r['train_n']+1)
+        if verified!=expected:
+            verify_runs(snap['runs'])
     if args.refresh or args.progress or not (DATA/'extensions.json').exists():
         snapshot(snap['runs'])
     snap['checks']=obj(DATA/'checks.json')
     catalog=tasks()
     timings=resources(catalog,snap['runs'])
-    matches=compare(snap['runs'])
+    matches=report_comparisons(snap['runs'],obj(DATA/'extensions.json')['sea'])
     if not args.text_only or args.refresh:
         render(snap,scores)
         plot_directory(catalog)
         plot_resources(timings)
-        comparison_plot(matches)
         transfer_plot(snap['runs'])
+    if not args.text_only or args.refresh or args.progress:
+        comparison_plot(matches)
     fields=sections(snap,scores)
     core={row['task']:row['minutes'] for row in timings
           if row['task'] in (NAMES['grid'],NAMES['human'],NAMES['sea'])}

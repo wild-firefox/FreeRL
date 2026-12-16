@@ -58,9 +58,9 @@ def verify(seed, runs):
         online.close()
 
 
-if __name__ == '__main__':
+def verify_runs(runs):
     by_seed = defaultdict(list)
-    for run in obj(DATA / 'runs.json')['runs']:
+    for run in runs:
         if run['env'] == 'grid' and run['algo'] != 'VecEnv':  # 仅重建单环境的完整序列
             by_seed[run['seed']].append(run)
     rows = []
@@ -68,3 +68,7 @@ if __name__ == '__main__':
         rows.append(verify(seed, runs))
         print(rows[-1])
     write_csv('multiroom_resets.csv', rows)
+
+
+if __name__ == '__main__':
+    verify_runs(obj(DATA / 'runs.json')['runs'])

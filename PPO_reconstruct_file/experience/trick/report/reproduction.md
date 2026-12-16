@@ -34,6 +34,12 @@
 
 [配置源文件](../../../config.py)中有历史用途的 eval_interval 和 eval_episodes 字段。本次按 num_iterations 训练，实际间隔由 iteration_eval.interval=1 控制。[导出表](../data/hyperparameters.csv)的 eval_interval 表示实际每几次更新评估一次，episode_eval_interval 单独保留按回合训练时读取的值 5。SB3 复跑在每次更新后评估，不使用该历史字段。通用 normalize_obs 和实验分支 tricks.obs_rms 是两个独立开关。
 
+### MultiRoom N6 补齐训练种子
+
+[单环境补跑入口](../experiments/train_multiroom_extra.py)使用 P4、Ortho、LinearLR、Count、Tanh、AdaptiveKL、CountGlobal 的 seed 3、4。每个种子运行 1,465 次更新，固定复评使用 91000–91029。原三种子未启用共享加速，补跑保持关闭。VecEnv 沿用已有五种子。七个并发进程各训练一个独立模型。
+
+从 experience/trick 目录运行 `python experiments/train_multiroom_extra.py --workers 7`。批次目录位于 `logs/MultiRoomN6/`，报告读取 [collect.py](../report/collect.py) 中的 `GRID_EXTRA`。14 组都完成后再合并，重建地图序列，核对在线评估及固定复评与训练地图的重合情况。报告已有五种子时，训练入口会阻止重复补跑。
+
 <a id="vecenv"></a>
 
 ### VecEnv · 从单环境换到向量化采样
@@ -68,7 +74,7 @@
 
 [配置](../trick_config.py) · [训练入口](../experiments/vecenv/train_vecenv.py) · [并行环境](../components/vec_env.py) · [PPO 与 GAE](../PPO2.py) · [边界测试](../tests/test_vecenv.py)
 
-首轮完成 18 组，追加种子 3、4 的 12 组也已完成。[扩展入口](../experiments/vecenv/extend_vecenv.py)只在原批次成功且早于指定截止时间时追加。原始结果在[该批次](../logs/vecenv_1214235649_20261214-235649-415406/added_seeds_3_4/combined/)，汇总见[六任务配对表](../data/vecenv_pairs.csv)。MultiRoom 和 Seaquest 的 P4 只有种子 0–2，额外两个 VecEnv 种子只进入绝对成绩。Walker 的 P4 在固定复评用五个种子，配对曲线与用时只用前三个。
+首轮完成 18 组，追加种子 3、4 的 12 组也已完成。[扩展入口](../experiments/vecenv/extend_vecenv.py)只在原批次成功且早于指定截止时间时追加。原始结果在[该批次](../logs/vecenv_1214235649_20261214-235649-415406/added_seeds_3_4/combined/)，汇总见[六任务配对表](../data/vecenv_pairs.csv)。MultiRoom 的 P4 与 VecEnv 配对种子为 {{room_paired}}。Seaquest 的 P4 只有种子 0–2，额外两个 VecEnv 种子只进入绝对成绩。Walker 的 P4 在固定复评用五个种子，配对曲线与用时只用前三个。
 
 ### Walker 的历史记录与种子
 

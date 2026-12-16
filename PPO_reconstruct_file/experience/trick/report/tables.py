@@ -130,7 +130,7 @@ def all_tables(snap):
     write_csv('thresholds.csv',hit_rows)
     return '\n\n'.join(out)
 
-def task_summary(runs):
+def task_summary(runs,room_fixed):
     """候选按问题选取，比较只在相同训练种子上进行。"""
     from collect import label, SHORT
     selections=[
@@ -139,7 +139,7 @@ def task_summary(runs):
         ('walker','RewardRMS','由 3 种子的微增变为 5 种子的下降，保留 P4'),
         ('human','ObsRMS_AdaptiveKL','第 488 次相对固定小 LR 赢 5/5，相对原 LR 只赢 2/5。最终两种控步长方案都优于原 LR'),
         ('human','ObsRMS_LR4e-5','固定小学习率也有竞争力，值得保留'),
-        ('grid','Count','仅 1/90 次成功，尚不足以作为稳定解法'),
+        ('grid','Count',f'另选 30 张地图，固定复评成功 {room_fixed} 次'),
         ('sea','CNN84','与 MLP84 配对的 3 个种子均提高。CNN 全部种子的预算对照见[延长训练](#sea-budget)'),
         ('shift','LinearLR','训练图成功数相同，迁移图成功由 0/5 增至 2/5'),
         ('shift','SB3','独立复跑的公开实现。训练图 3/5，迁移图 2/5'),
@@ -227,10 +227,23 @@ def sections(snap,scores):
     vs=paired_table(['488 · 对原 LR','488 · 对小 LR','2,442 · 对原 LR','2,442 · 对小 LR'],differences)
     interaction_table=paired_table(['488 · A','488 · B','488 · B−A','2,442 · A','2,442 · B','2,442 · B−A'],interactions)
     grid=[]
-    for a,rs in group(runs,'grid').items():
+    room=group(runs,'grid')
+    for a,rs in room.items():
         grid.append([a,f"{sum(r['train_wins'] for r in rs)}/{sum(r['train_n'] for r in rs):,}",
                     f"{sum(sum(x>0 for x in r['y']) for r in rs)}/{sum(len(r['y']) for r in rs):,}",f"{sum(sum(x>0 for x in r['fixed']) for r in rs)}/{sum(len(r['fixed']) for r in rs)}"])
     grid=table(['方案','训练成功 · 采样动作','在线成功 · 已见地图','固定复评成功 · 另选 30 图'],grid)
+    # 训练、在线评估和固定复评的分母不同。VecEnv 只取与单环境 P4 配对的种子。
+    fixed_success=lambda rows: f"{sum(x>0 for r in rows for x in r['fixed'])}/{sum(len(r['fixed']) for r in rows)}"
+    count=room['Count']
+    resets=records(DATA/'multiroom_resets.csv')
+    paired={r['seed'] for r in room['P4']}
+    vector=[r for r in room['VecEnv'] if r['seed'] in paired]
+    room_fields=dict(room_train=sum(r['train_wins'] for r in count),
+                     room_online=sum(x>0 for r in count for x in r['y']),
+                     room_fixed=fixed_success(count),room_seeds=len(resets),
+                     room_resets=f"{sum(int(r['train_resets_checked']) for r in resets):,}",
+                     room_paired=f"0–{max(paired)}",
+                     room_vec=f"MultiRoom 的 {len(paired)} 个配对种子中，P4 和 VecEnv 的固定复评成功次数分别为 {fixed_success(room['P4'])} 和 {fixed_success(vector)}")
     sea={a:[r for r in rows if r['seed']<3] for a,rows in group(runs,'sea',False).items()}
     common=min(len(r['y']) for rs in sea.values() for r in rs)
     sea_table=table(['模型','前三个种子的最近 50 次均值','跨种子均值 ± SD','全程均值 ± SD'],[
@@ -265,6 +278,7 @@ def sections(snap,scores):
     status=('Seaquest 的 P4 + CNN 尚在训练。已完成的更新次数为 '+ '、'.join(f"seed {r['seed']} 约 {len(r['y']):,} 次" for r in unfinished)+'。未完成组不计入最终复评。') if unfinished else '主表按训练目录去重，Walker P4 的 seed 3、4 在两个视图中复用，工时只计一次。'
     kl=table(['训练种子','原中断位置','实际复现位置','修正后 KL','核对结果'],snap['checks'])
     return dict(at=snap['at'],count=count,configs=str(configs),hours=f"{sum(r['minutes'] for r in finished)/60:,.1f}",
-                status=status,quick=task_summary(runs),difficulty=difficulty,library=lib,history=history,allresults=all_tables(snap),
+                status=status,quick=task_summary(runs,room_fields['room_fixed']),**room_fields,
+                difficulty=difficulty,library=lib,history=history,allresults=all_tables(snap),
                 budgets=budgets,vs=vs,interaction=interaction_table,grid=grid,common=f'{common:,}',sea=sea_table,
                 diag=diag_table,coverage=diagnostic_coverage(snap),bound=bound_table,kl=kl)

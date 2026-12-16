@@ -6,7 +6,7 @@ import time
 import traceback
 from datetime import datetime
 
-from collect import DATA, ROOT, NAMES, SEA_EXTRA, WALKER_EXTRA, WALKER_OBS, obj, read
+from collect import DATA, ROOT, NAMES, SEA_EXTRA, GRID_EXTRA, WALKER_EXTRA, WALKER_OBS, obj, read
 
 LOG = SEA_EXTRA/'report_refresh.log'
 
@@ -85,14 +85,36 @@ def watch_observations():
     log('Walker ObsRMS 已纳入五种子配对结果')
 
 
+def watch_multiroom():
+    log('等待 MultiRoom N6 的 7 个单环境方案全部完成 seed 3、4')
+    while True:
+        batch_log=read(GRID_EXTRA/'batch.log')
+        if 'FAILED ' in batch_log:
+            raise RuntimeError('有训练未成功，暂不发布不完整的五种子结果，请查看 batch.log')
+        if 'FINISHED completed=14/14 failed=[]' in batch_log:
+            break
+        time.sleep(30)
+    rebuild('--refresh')
+    rows=[r for r in obj(DATA/'runs.json')['runs'] if r['env']=='grid' and r['done']]
+    methods={r['algo'] for r in rows}
+    assert len(methods)==8 and all(sorted(r['seed'] for r in rows if r['algo']==a)==list(range(5)) for a in methods)
+    log('MultiRoom N6 已验证 8 个方案 × 5 个种子，含原 VecEnv 批次')
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--walker-obs',action='store_true',help='只跟踪 Walker ObsRMS 的两个追加种子')
+    task=parser.add_mutually_exclusive_group()
+    task.add_argument('--walker-obs',action='store_true',help='只跟踪 Walker ObsRMS 的两个追加种子')
+    task.add_argument('--multiroom',action='store_true',help='MultiRoom N6 补跑完成并复评后再刷新')
     args=parser.parse_args()
     if args.walker_obs:
         LOG=WALKER_OBS/'report_refresh.log'
+    if args.multiroom:
+        LOG=GRID_EXTRA/'report_refresh.log'
     try:
-        if args.walker_obs:
+        if args.multiroom:
+            watch_multiroom()
+        elif args.walker_obs:
             watch_observations()
         else:
             main()

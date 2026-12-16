@@ -1,3 +1,19 @@
+# FreeRL
+
+我希望像 TD3 的作者那样，写出简单易懂的深度强化学习代码。项目名 FreeRL 的灵感来自 Easy RL 和 ElegantRL（from easy to elegant）。其中的 free 也表达了一个愿望，希望大家能自由地把这些实现移植到自己的项目里。
+
+[库的设计思路](https://blog.csdn.net/weixin_56760882/article/details/142176797) · [作者博客](https://blog.csdn.net/weixin_56760882) · [FreeRL_for_play](https://github.com/wild-firefox/FreeRL_for_play)
+
+## 实验报告
+
+### [从环境特征选择 PPO 参数与训练技巧](https://wild-firefox.github.io/FreeRL/PPO_reconstruct_file/experience/trick/)
+
+状态归一化在什么任务上更有用？稀疏奖励下，加入探索奖励能让策略在新地图上通关吗？
+
+报告覆盖 6 个环境。每个环境内固定训练种子和步数预算，以 FreeRL 的 PPO 基线（P4）为对照，按任务特点测试状态归一化、学习率调整、探索奖励、卷积网络和向量化采样。可以按环境和种子查看回报曲线、均值与标准差，也可以对照开源库公布的成绩。
+
+[交互实验台](https://wild-firefox.github.io/FreeRL/PPO_reconstruct_file/experience/trick/#explore) · [三方对比](https://wild-firefox.github.io/FreeRL/PPO_reconstruct_file/experience/trick/#comparison) · [实验代码与复现指南](https://github.com/wild-firefox/FreeRL/tree/main/PPO_reconstruct_file/experience/trick)
+
 ## 参考
 * [动手学强化学习](https://hrl.boyuai.com/)
 * [elegentRL](https://github.com/AI4Finance-Foundation/ElegantRL)
@@ -10,13 +26,6 @@
 * [cleanRL](https://github.com/vwxyzjn/cleanrl)
 * [MARL-code-pytorch](https://github.com/Lizhi-sjtu/MARL-code-pytorch/tree/main/1.MAPPO_MPE)
 
-
-目的是写出像TD3作者那样简单易懂的DRL代码,  
-由于参考了ElegentRL和Easy的库,from easy to elegent 故起名为freeRL,  
-free也是希望写出的代码可以随意的,自由的从此代码移植到自己的代码上。  
-库的介绍：[【FreeRL】我的深度学习库构建思想](https://blog.csdn.net/weixin_56760882/article/details/142176797)  
-库的不定时更新的博客：[CSDN:荒野火狐](https://blog.csdn.net/weixin_56760882)  
-更多项目见：[FreeRL_for_play](https://github.com/wild-firefox/FreeRL_for_play)
 
 ## python环境
 ```python

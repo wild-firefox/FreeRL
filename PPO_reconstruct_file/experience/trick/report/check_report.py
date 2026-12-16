@@ -94,10 +94,12 @@ def check_thresholds(runs, doc):
 
 def check_room_resets(runs, doc):
     rows=records('multiroom_resets')
-    assert len(rows)==3 and {int(row['seed']) for row in rows}=={0,1,2}
+    seeds={s for e,a,s in runs if (e,a)==('grid','P4')}
+    assert seeds in ({0,1,2},{0,1,2,3,4})
+    assert len(rows)==len(seeds) and {int(row['seed']) for row in rows}==seeds
     for row in rows:
         matching=[r for (env,_,s),r in runs.items() if env=='grid' and r['algo']!='VecEnv' and s==int(row['seed'])]
-        assert len(matching)==int(row['configurations'])
+        assert len(matching)==int(row['configurations'])==7
         assert int(row['train_resets_checked'])==max(r['train_n'] for r in matching)+1
         assert {len(r['y']) for r in matching}=={int(row['online_updates'])}=={int(row['online_seen'])}
         assert int(row['fixed_layouts'])==30 and int(row['fixed_overlaps'])==0
@@ -139,7 +141,7 @@ def check_vecenv(runs, expected, doc):
         (e,m) for e in tasks for m in ('last','tail','minutes','score')}
     for r in pairs:
         env, metric = r['env'], r['metric']
-        n = 3 if env in ('grid','sea') or (env=='walker' and metric!='score') else 5
+        n = 3 if env=='walker' and metric!='score' else sum((e,a)==(env,'P4') for e,a,_ in runs)
         assert int(r['n'])==n and r['paired_seeds']==','.join(map(str,range(n)))
         base = [expected[env,'P4',i][metric] for i in range(n)]
         vec = [expected[env,'VecEnv',i][metric] for i in range(n)]
@@ -219,10 +221,10 @@ def main():
             continue
         assert len(y)==r['steps'] and len(r['fixed'])==30
         result=dict(last=y[-1],tail=mean(y[-50:]),score=mean(r['fixed']),auc=mean(y),minutes=r['minutes'])
-        unpaired = r['seed'] in (3,4) and (r['env'],r['algo']) in {
-            ('grid','VecEnv'),('sea','VecEnv'),('sea','CNN84')}
+        unpaired = (r['env'],'P4',r['seed']) not in runs
         if unpaired:
-            assert (r['env'],'P4',r['seed']) not in runs
+            assert r['seed'] in (3,4) and (r['env'],r['algo']) in {
+                ('grid','VecEnv'),('sea','VecEnv'),('sea','CNN84')}
             for field in ('delta','p4_delta'):
                 assert w[field] is None and exported[k][field]==''
         if not unpaired and r['ref']!=r['algo']:
@@ -359,10 +361,51 @@ def main():
     assert len(doc.select('#task-list tbody tr'))==len(doc.select('#ability-list tbody tr'))==40
     assert len(doc.select('#grade-list tbody tr'))==len(records('trick_guide'))
     assert len(doc.select('#recipe-list tbody tr'))==len(records('recipes'))
-    assert len(doc.select('#compare-list tbody tr'))==len(records('comparison'))
-    for r in records('comparison'):
+    comparisons=records('comparison')
+    continuation=page['sea_extension']
+    sea_rows=[(r['metric'],int(r['seeds'])) for r in comparisons if r['env']=='sea']
+    expected_sea=[('score',3)]
+    if len(continuation)==5:
+        expected_sea.append(('score',5))
+        if all(r['done'] for r in continuation):
+            expected_sea.append(('extended',5))
+    assert sea_rows==expected_sea
+    grid_count=sum((e,a)==('grid','P4') for e,a,_ in runs)
+    assert [int(r['seeds']) for r in comparisons if r['env']=='grid']==([3,5] if grid_count==5 else [3])
+    for r,tr in zip(comparisons,doc.select('#compare-list tbody tr'),strict=True):
         e,n,k=r['env'],int(r['seeds']),r['metric']
         ids=range(n)
+        cells=[cell.get_text(' ',strip=True) for cell in tr.select('td')]
+        assert len(cells)==8 and r['public_difference']==cells[5].split()[0]
+        assert r['difference']==cells[6].split()[0]
+        digits={'grid':5,'shift':4}.get(e,2)
+        def check_gap(left,right,delta,counts):
+            gaps=[x-y for x,y in zip(left,right,strict=True)]
+            assert delta==f'{mean(gaps):+.{digits}f}'
+            assert counts==' / '.join(str(sum(test(v) for v in gaps)) for test in
+                                        (lambda v:v>0,lambda v:v==0,lambda v:v<0))
+        use_p4=r['row_type']=='paired' and not r['selected_algos']
+        compared=[float(r[f"{'p4' if use_p4 else 'trick'}_seed_{i}"]) for i in ids]
+        if e=='shift':
+            check_gap(compared,[expected[e,'SB3',i][k] for i in ids],
+                      r['public_difference'],r['public_win_tie_loss'])
+            assert r['public_win_tie_loss'] in cells[5]
+        else:
+            published=float(r['public_score'].split()[0].replace(',',''))
+            assert r['public_difference']==f'{mean(compared)-published:+.{digits}f}'
+            assert r['public_win_tie_loss']=='—'
+        if r['row_type']=='cnn_only':
+            assert (e,n,r['public_comparison_algo'])==('sea',5,'CNN84')
+            assert not r['selected_algos'] and all(not r[f'p4_seed_{i}'] for i in ids)
+            assert r['p4']==r['difference']==r['win_tie_loss']==cells[3]==cells[6]=='—'
+            assert int(r['steps'])=={'score':5001216,'extended':10000384}[k]
+            values=[mean(x['fixed']) for x in continuation] if k=='extended' else [
+                expected[e,'CNN84',i]['score'] for i in ids]
+            for x,y in zip(values,compared,strict=True):
+                same(x,y)
+            assert r['score']==f'{mean(values):,.2f} ± {stdev(values):,.2f}' and r['score'] in cells[4]
+            continue
+        assert r['row_type']=='paired'
         field=k
         rank='score' if k=='transfer_score' else k
         baseline=[expected[(e,'P4',i)][field] for i in ids]
@@ -390,7 +433,8 @@ def main():
             for a in selected:
                 for i in ids:
                     same(top[i],expected[(e,a,i)][field])
-            assert abs((mean(top)-mean(baseline))-float(r['difference']))<=0.00501
+            check_gap(top,baseline,r['difference'],r['win_tie_loss'])
+            assert r['win_tie_loss'] in cells[6]
     # 全量、前三个和单个种子都复核。切到迁移图后不得按测试结果重新选配置。
     for row in page['comparison']:
         e=row['env']

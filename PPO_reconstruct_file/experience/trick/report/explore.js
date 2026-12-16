@@ -14,7 +14,7 @@ const guides={
  human:'均开 ObsRMS 时，第 488 次自适应相对固定小学习率赢 5/5，相对原学习率只赢 2/5。下表可切换中途和最终复评。',
  lunar:'低维离散动作。比较 ObsRMS 相对 P4 的变化，再看叠加 KL 调节后的增量。',
  walker:'比较 Walker 优先看固定 30。P4 的 seed 3、4 沿用历史专题，在线地形与 0–2 的初始化方式不同，曲线仅供参考。',
- grid:'单环境在线曲线用训练已见地图，零分曲线会重合。固定 30 使用另选的 30 张地图，Count 仅成功 1/90 次。',
+ grid:'单环境在线曲线用训练已见地图，零分曲线会重合。固定 30 使用另选的 30 张地图。成功次数见下方地图核验。',
  sea:'P4 · MLP84 和 P4 + CNN 都用单环境，每次采 2,048 步。VecEnv 保留 MLP84，改为 8 个环境各采 256 步。',
  shift:'DistShift1 的布局、起点和朝向固定。最终策略确定性执行，末次评估和固定 30 得分相同。「DistShift2 迁移回报」显示同一模型冻结后换图的表现，第二张图只用于测试。',
  history:'Walker 历史实验单独统计。A/E/B 固定学习率，C/F/D 分段衰减。B/P2/P3/P4 比较均值和动作映射。V2/V3 比较 GAE 分段与环境数。'
@@ -282,7 +282,7 @@ function scores(){
  });
  byId('scores').innerHTML='<thead><tr>'+[...head.slice(0,2),'种子分布',...head.slice(2)].map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+lines.join('')+'</tbody>';
  const hint=isExtended()?'仅显示 CNN 训练，待复评时报告已更新次数。':budget()==='early'&&metric==='score'?'LinearLR 只有 seed 3、4 的中途复评，不能直接和五种子均值排名。':metric==='p4_delta'?'每个配置都减去相同训练种子下 P4 的固定 30 均值。':metric==='delta'?'每行减去该行指定的对照。对照不同的行不能按增量判断哪个配置的回报更高。':'';
- byId('scorehint').textContent=hint+(['grid','sea'].includes(env)&&!isExtended()?'单环境 P4 有 3 个种子，配对差只取共同种子 0–2。':'')+'表内列出所选种子的所有方案，独立于曲线勾选。n 为有效种子数，单种子不估算方差。点击读数可在仓库中定位训练目录。'+(rows.some(row=>row.group.some(r=>!r.done))?' 未完成项显示已更新次数 / 总次数，未计入最终统计。':'');
+ byId('scorehint').textContent=hint+(['grid','sea'].includes(env)&&!isExtended()&&groups.P4.length===3?'单环境 P4 有 3 个种子，配对差只取共同种子 0–2。':'')+'表内列出所选种子的所有方案，独立于曲线勾选。n 为有效种子数，单种子不估算方差。点击读数可在仓库中定位训练目录。'+(rows.some(row=>row.group.some(r=>!r.done))?' 未完成项显示已更新次数 / 总次数，未计入最终统计。':'');
 }
 byId('csv').onclick=()=>{
  const blob=new Blob(['\uFEFF'+downloadRows.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
@@ -343,20 +343,21 @@ function filterTable(id,columns=[],hint='搜索关键词'){
  tab.parentElement.before(bar);tab.parentElement.classList.add('reference-grid');
  const search=document.createElement('input');
  search.type='search';search.placeholder=hint;search.ariaLabel=hint;bar.append(search);
- function dropdown(col,title,values){
+ function dropdown(title,values,matches){
    const selector=document.createElement('select');
    selector.setAttribute('aria-label',title);
    selector.add(new Option(title,''));
    values.forEach(([text,val])=>selector.add(new Option(text,val)));
-   bar.append(selector);fields.push([col,selector]);return selector;
+   bar.append(selector);fields.push([matches,selector]);
  }
- for(const [i,title] of columns){
-   const options=[...new Set(rows.map(r=>r.cells[i].textContent))];
-   dropdown(i,title,options.map(v=>[v,v]));
+ for(const [i,title,extract=text=>text] of columns){
+   const valueOf=row=>extract(row.cells[i].textContent);
+   const options=[...new Set(rows.map(valueOf))];
+   dropdown(title,options.map(v=>[v,v]),(row,value)=>valueOf(row)===value);
  }
  if(id==='ability-list'){
    const labels=[...tab.tHead.rows[0].cells].slice(2).map((c,i)=>[c.textContent,String(i+2)]);
-   dropdown(-1,'直接覆盖的能力',labels);
+   dropdown('直接覆盖的能力',labels,(row,value)=>row.cells[+value].textContent==='●');
  }
  // 长表可按问题切换列。筛选与下载仍使用完整记录。
  const views={
@@ -386,8 +387,8 @@ function filterTable(id,columns=[],hint='搜索关键词'){
     const query=search.value.trim().toLowerCase();
     let n=0;
     for(const row of rows){
-      const keep=row.textContent.toLowerCase().includes(query)&&fields.every(([i,s])=>!s.value||
-         (i===-1?row.cells[+s.value].textContent==='●':row.cells[i].textContent===s.value));
+      const keep=row.textContent.toLowerCase().includes(query)&&
+         fields.every(([matches,s])=>!s.value||matches(row,s.value));
       row.hidden=!keep;if(keep)n++;
     }
     count.textContent=n+' / '+rows.length+' 项';tab.parentElement.scrollTo(0,0);
@@ -403,7 +404,8 @@ filterTable('ability-list',[[1,'全部定位']],'按任务名搜索');
 filterTable('grade-list',[[0,'全部等级']],'搜索方法、适用条件或来源');
 filterTable('recipe-list',[],'搜索库名或任务名');
 filterTable('protocol-list',[],'搜索公开成绩、硬件或训练设置');
-filterTable('compare-list',[[0,'全部任务']],'搜索成绩、环境或实现');
+// 第二列同时包含预算、训练种子数和候选数，只按 n 分组。
+filterTable('compare-list',[[0,'全部任务'],[1,'全部种子数',text=>text.match(/n=\d+/)[0]]],'搜索成绩、环境或实现');
 
 switchEnv('human');
 new ResizeObserver(draw).observe(byId('chartwrap'));

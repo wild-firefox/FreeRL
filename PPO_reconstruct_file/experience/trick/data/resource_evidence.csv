@@ -12,7 +12,7 @@
 11,Humanoid-DR (自定义),Humanoid-DR,9.0,,,待核实,,,,,,,,情景估计,,5000000,,,138.89,555.56
 12,MiniGrid-MultiRoom-N2-S4-v0,MultiRoom N2,3.5,,,待核实,,,,,,,,未计时,,,,,,
 13,MiniGrid-MultiRoom-N4-S5-v1,MultiRoom N4,6.0,i7-12700H 或服务器 · 设备池,设备池,论文设备池,SB3 · 表 6,2000000,43–44 分钟,https://arxiv.org/pdf/2611.07934#page=19,,,,情景估计,,3000000,,,33.33,100.0
-14,MiniGrid-MultiRoom-N6-v0,MultiRoom N6,7.0,i7-12700H 或服务器 · 设备池,设备池,论文设备池,SB3 · 表 6,2000000,44–56 分钟,https://arxiv.org/pdf/2611.07934#page=19,,,Core Ultra 9 275HX · CPU,实测,P4,3000320,3,35.45687529643377,,
+14,MiniGrid-MultiRoom-N6-v0,MultiRoom N6,7.0,i7-12700H 或服务器 · 设备池,设备池,论文设备池,SB3 · 表 6,2000000,44–56 分钟,https://arxiv.org/pdf/2611.07934#page=19,,,Core Ultra 9 275HX · CPU,实测,P4,3000320,5,37.1600448346138,,
 15,MiniGrid-DistShift1 → 2-v0,DistShift,6.0,,,待核实,,,,,,,Core Ultra 9 275HX · CPU,实测,P4,501760,5,8.721252330144248,,
 16,HandManipulateBlockDense-v1,HandManipulate,7.5,,,待核实,,,,,,,,情景估计,,5000000,,,208.33,833.33
 17,ALE/Pong-v5,Pong,3.5,RTX 3060 Ti × 2 主机,GPU,公开训练实例,CleanRL JAX,9999360,平均 38 分 34 秒,https://wandb.ai/openrlbenchmark/envpool-atari/runs/21v3a09m/overview,https://wandb.ai/openrlbenchmark/envpool-atari/runs/amfkpzlr/overview,https://wandb.ai/openrlbenchmark/envpool-atari/runs/r8087xom/overview,,未计时,,,,,,

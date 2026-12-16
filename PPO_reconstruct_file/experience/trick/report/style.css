@@ -129,9 +129,14 @@ article table.reference-grid tr[hidden],tr[hidden]{display:none}
 #compare-list{width:100%;font-variant-numeric:tabular-nums}
 #compare-list td,#compare-list th{padding:10px 8px;white-space:normal;line-height:1.6}
 #compare-list td:first-child{min-width:105px}
+#compare-list td:nth-child(2),#compare-list td:nth-child(4){white-space:nowrap}
 #compare-list td:nth-child(3){width:20%;min-width:152px}
 #compare-list td:nth-child(4){min-width:120px}
 #compare-list td:nth-child(5){min-width:150px;color:var(--teal)}
+#compare-list td:nth-child(6),#compare-list td:nth-child(7){min-width:90px;white-space:nowrap}
+#compare-list th:nth-child(6),#compare-list th:nth-child(7){white-space:nowrap}
+#compare-list th:nth-child(6),#compare-list td:nth-child(6){color:#245780;border-left:1px solid #dce8ed}
+#compare-list th:nth-child(7),#compare-list td:nth-child(7){color:#03665e;border-left:1px solid #dce8ed}
 #triad{padding:17px 21px}
 #triad small,#triad .caption{color:var(--muted);font-size:12px}
 .selection{padding-top:8px}

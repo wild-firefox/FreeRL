@@ -65,7 +65,7 @@ def curves(tasks, paired):
     fig.supylabel('更新后的在线回报', x=.005)
     fig.text(.52, .069, '策略更新次数', ha='center', fontsize=12)
     fig.text(.06, .039, '每个种子先取最近至多 50 次更新的均值，再画跨种子均值 ±1 个样本标准差。箭头从 P4 指向 VecEnv，用时含在线评估。', color=GREY)
-    fig.text(.06, .015, 'Walker 的 P4 种子 3、4 仅用于固定复评。MultiRoom 和 Seaquest 的 P4 只有种子 0–2。配对差仅用双方都有的种子。', color=GREY)
+    fig.text(.06, .015, 'Walker 的 P4 种子 3、4 仅用于固定复评。Seaquest 的 P4 · MLP84 只有种子 0–2。配对差仅用双方都有的种子。', color=GREY)
     save(fig, 'vecenv_paired' if paired else 'vecenv_all')
 
 

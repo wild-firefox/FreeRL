@@ -31,6 +31,7 @@ WALKER_EXTRA = ROOT/'logs/walker_reward_extra_20261214-151120-409462'
 WALKER_OBS = ROOT/'logs/walker_obs_extra_20261214-173159-870266'
 SEA_EXTRA = ROOT/'logs/seaquest_10m_20261214'
 SEA_CNN_ADDED = ROOT/'logs/Seaquest10M/20261215-151649-813004'
+GRID_EXTRA = LOG/'MultiRoomN6/20261216-152636-281511'
 SHIFT = ROOT/'logs/distshift_20261213-235305-712055'
 SB3 = ROOT/'logs/sb3shift_20261213-235742-845013'
 SHIFT_ARMS = ('P4','Ortho','Tanh','LinearLR','AdaptiveKL','Count','CountGlobal','Entropy01')
@@ -271,6 +272,12 @@ def collect():
     # 只读各批新增的训练目录，计划中复用的模型已经由上面的循环收录。
     supplements = [('walker','RewardRMS',WALKER_EXTRA), ('walker','ObsRMS',WALKER_OBS),
                    ('human','LinearLR',HUMAN_EXTRA), ('human','AdaptiveKL',HUMAN_EXTRA)]
+    # 14 份最终复评全部齐备后一起入表。VecEnv 的两个追加种子来自原向量批次。
+    grid_log=GRID_EXTRA/'batch.log'
+    if grid_log.is_file() and 'FINISHED completed=14/14 failed=[]' in read(grid_log):
+        single=[a for e,a,s in folders if e=='grid' and s==0]
+        assert len(single)==7 and 'VecEnv' not in single
+        supplements.extend(('grid',algo,GRID_EXTRA) for algo in single)
     for env,algo,batch in supplements:
         extra=sorted((batch/NAMES[env]).glob(f'seed_*/{algo}/*/ppo_metrics.json'))
         assert [obj(p)['training_seed'] for p in extra]==[3,4], (batch,algo)
@@ -283,6 +290,10 @@ def collect():
             assert all(cfg[k]==base[k] for k in ('PPO','tricks','num_iterations','final_eval_seeds','iteration_eval'))
             if env=='human':
                 assert cfg['checkpoint_eval']==488 and (path.parent/'eval_488.json').is_file()
+            if env=='grid':
+                assert cfg['env_seeds']==[seed] and cfg['num_envs']==1 and not cfg['use_speed']
+                assert cfg['algo']==algo and cfg['diagnostics']==base.get('diagnostics',False)
+                assert all(cfg[k]==base[k] for k in ('env_reproducible','normalize_obs','s_dim','a_dim'))
             add(path.parent,env,algo,seed)
     # 仅收录指定正式批次。追加的种子与前三个种子的模型都在同一目录树中。
     for env, name in NAMES.items():

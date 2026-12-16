@@ -62,6 +62,17 @@ const totals=await check(()=>{
 });
 console.log(totals);
 assert.equal(totals.reduce((a,v)=>a+v[1],0),await check(()=>data.runs.length));
+await page.locator('#tasks button[data-id="grid"]').click();
+const roomSeeds=await check(()=>groups.P4.length);
+assert([3,5].includes(roomSeeds));
+if(roomSeeds===5){
+  assert(await check(()=>Object.values(groups).length===8&&Object.values(groups).every(g=>g.length===5)));
+  assert((await page.locator('#selectionNote').innerText()).includes('0、1、2、3、4'));
+  await page.selectOption('#seed','4');
+  assert(!(await page.locator('#readingTitle').innerText()).includes('没有配对'));
+  await page.selectOption('#seed','first3');
+  assert.equal(await check(()=>runs('P4').length),3);
+}
 await page.locator('#tasks button[data-id="walker"]').click();
 await page.selectOption('#metric','score');
 assert.deepEqual(await check(()=>runs('P4').map(t=>t.seed)),[0,1,2,3,4]);
@@ -164,6 +175,43 @@ await page.locator('a[href="#comparison"]').first().click();
 await snap("public");
 await page.locator('#compare-list').evaluate(el=>el.parentElement.scrollIntoView());
 await snap("compare");
+const comparisonTable=page.locator('#compare-list');
+const comparisonFilter=comparisonTable.locator('..').locator('xpath=preceding-sibling::div[1]');
+await comparisonFilter.locator('select').first().selectOption('Seaquest');
+const seaRows=comparisonTable.locator('tbody tr:visible');
+assert.equal(await seaRows.count(),hasExtraCNN?3:1);
+assert.equal(await seaRows.first().locator('td').nth(5).innerText(),'-327.63');
+assert((await seaRows.first().locator('td').nth(6).innerText()).includes('+425.11'));
+if(hasExtraCNN){
+  for(const [i,steps,score,gap] of [[1,'5,001,216','785.60 ± 387.75','-454.70'],[2,'10,000,384','1,085.07 ± 300.18','-155.23']]){
+    const cells=await seaRows.nth(i).locator('td').allInnerTexts();
+    assert(cells[1].includes(steps)&&cells[1].includes('n=5')&&cells[4].includes(score));
+    assert.deepEqual([cells[3],cells[5],cells[6]],['—',gap,'—']);
+  }
+}
+await comparisonFilter.evaluate(el=>el.scrollIntoView({block:'start'}));await snap('compare_sea');
+const seedCountFilter=comparisonFilter.getByRole('combobox',{name:'全部种子数'});
+await seedCountFilter.selectOption('n=5');
+assert.equal(await seaRows.count(),hasExtraCNN?2:0);
+if(hasExtraCNN){
+  await comparisonFilter.getByRole('searchbox').fill('10,000,384');
+  assert.equal(await seaRows.count(),1);
+  assert((await seaRows.first().innerText()).includes('1,085.07'));
+}
+await comparisonFilter.locator('button').click();
+assert.equal(await seedCountFilter.inputValue(),'');
+const allComparisons=await seaRows.count();
+await seedCountFilter.selectOption('n=5');
+const fiveRows=await comparisonTable.locator('tbody tr:visible td:nth-child(2)').allInnerTexts();
+assert.equal(fiveRows.length,6+(hasExtraCNN?2:0)+(roomSeeds===5?1:0));
+assert(fiveRows.every(cell=>cell.includes('n=5')));
+assert.equal(await seaRows.filter({hasText:'MultiRoom N6'}).count(),roomSeeds===5?1:0);
+assert.equal(await comparisonFilter.locator('small').innerText(),fiveRows.length+' / '+allComparisons+' 项');
+await snap('compare_five');
+await seedCountFilter.selectOption('n=3');
+assert.equal(await seaRows.count(),6);
+await comparisonFilter.locator('button').click();
+assert.equal(await seaRows.count(),allComparisons);
 for(const [id,idx,value,count] of [['task-list',1,'核心',3],['ability-list',1,'6',1],['grade-list',0,'S',7],['compare-list',0,'Humanoid',4]]){
   const wrap=page.locator('#'+id).locator('..');
   const f=wrap.locator('xpath=preceding-sibling::div[1]');
