@@ -1,0 +1,11 @@
+﻿库,框架,Stars,开源,用途,查询日期,链接
+CleanRL,PyTorch / JAX变体,10.8k,公开,单文件，改PPO损失及采样最便利,2026-12-11,https://github.com/vwxyzjn/cleanrl
+Stable-Baselines3,PyTorch,14.1k,公开,成熟库；PPO与评估工具,2026-12-11,https://github.com/DLR-RM/stable-baselines3
+RL Baselines3 Zoo,PyTorch / SB3,2.9k,公开,调参和预训练；非另一独立PPO实现,2026-12-11,https://github.com/DLR-RM/rl-baselines3-zoo
+Tianshou,PyTorch,11.1k,公开,EPPO依赖0.4.8,2026-12-11,https://github.com/thu-ml/tianshou
+rl_games,PyTorch,1.4k,公开,SAPG/CPO大规模仿真,2026-12-11,https://github.com/Denys88/rl_games
+OpenAI Baselines,TensorFlow旧栈,16.8k,公开,DPD基线；不是SB3,2026-12-11,https://github.com/openai/baselines
+RL Starter Files,PyTorch/torch-ac,728,公开,MiniGrid及LSTM,2026-12-11,https://github.com/lcswillems/rl-starter-files
+EPPO,PyTorch/Tianshou,16,公开,公开论文实现,2026-12-11,https://github.com/microsoft/EPPO
+CPO,PyTorch/rl_games fork,8,公开,公开论文实现,2026-12-11,https://github.com/Naoki04/paper-cpo-code
+SAPG,PyTorch/rl_games fork,88,公开,公开论文实现,2026-12-11,https://github.com/jayeshs999/sapg

@@ -4,10 +4,63 @@ import torch.nn.functional as F
 
 import random
 from collections import namedtuple
+from contextlib import contextmanager, ExitStack
 
 import numpy as np
+import gymnasium as gym
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 from torch.utils.tensorboard import SummaryWriter
+
+
+@contextmanager
+def training_env(config, make_env=None):
+    """按主配置构造并关闭训练环境。评估始终使用独立单环境，网络维度也以单环境为准。"""
+    with ExitStack() as stack:
+        # 只在启动时给环境设种子。之后 wrapper 用 reset(seed=None)，
+        # 各回合沿同一随机序列取初始状态；重跑同一 seed 可复现该序列。
+        if config['num_envs'] == 1:
+            env = stack.enter_context(gym.make(config['id']) if make_env is None else make_env(config))
+            env.reset(seed=config['seed'])
+            config['env_seeds'] = [config['seed']]
+            training = gymEnvWrapper(env, config)
+            obs, actions = env.observation_space, env.action_space
+        else:
+            training = VectorEnv(config, make_env)
+            stack.callback(training.close)
+            training.seed_once()
+            obs, actions = training.env.single_observation_space, training.actions
+
+        discrete = isinstance(actions, gym.spaces.Discrete)
+        config.update(discrete=discrete, s_dim=obs.shape[0],
+                      a_dim=int(actions.n) if discrete else actions.shape[0])
+        yield training
+
+
+@contextmanager
+def online_eval_env(config, eval_env_wrapper=None, make_eval_env=None):
+    """在线评估独立建环境。调用方已提供的环境由调用方设种、恢复和关闭。"""
+    if eval_env_wrapper is not None:
+        yield eval_env_wrapper
+        return
+
+    env = gym.make(config['id']) if make_eval_env is None else make_eval_env(config)
+    with env:
+        # 与训练入口一致，首次重置只用来设种，后续由 wrapper.reset() 推进。
+        env.reset(seed=config['seed'])
+        yield gymEnvWrapper(env, config)
+
+
+@torch.inference_mode()
+def evaluate_fixed_seeds(agent, config, seeds, *, make_eval_env=None):
+    """对已加载的策略，每个指定种子创建一个环境并确定性评估一回合。"""
+    returns = []
+    for seed in seeds:
+        env = gym.make(config['id']) if make_eval_env is None else make_eval_env(config)
+        with env:
+            wrapper = gymEnvWrapper(env, config)
+            wrapper.seed = seed  # evaluate 调用 reset 时显式传入这个种子
+            returns.append(float(agent.evaluate(wrapper, num_episodes=1)))
+    return returns
 
 
 def resume_scalar_writer(log_dir, next_episode, next_eval, next_diagnostic=None):
@@ -107,6 +160,8 @@ class Memory(object):
     
 
 class gymEnvWrapper:
+    rollout_action = None  # speed 只替换动作格式转换，环境交互和观测处理仍在 step
+
     def __init__(self, env, config):
         self.env = env
         self.config = config
@@ -141,22 +196,19 @@ class gymEnvWrapper:
             
         return torch.as_tensor(state, dtype=torch.float32).to(self.device)
 
+    def to_env_action(self, action):
+        if self.config.get('discrete', False):
+            if isinstance(action, torch.Tensor):
+                return int(action.cpu().numpy().squeeze())
+            return int(action)
+        low, high = self.env.action_space.low, self.env.action_space.high
+        action_np = np.clip(action.cpu().numpy(), -1.0, 1.0)
+        return action_np * (high - low) / 2 + (high + low) / 2
+
     def step(self, state, action):
         with torch.no_grad(): # 如果是环境模型有梯度，则要加上这个
-            # 如果配置是离散动作，直接传递整数/标量给 env.step
-            if self.config.get('discrete', False):
-                # action 可能是 tensor 或 python int
-                if isinstance(action, torch.Tensor):
-                    # 可能是形如 tensor(1) 或 tensor([1])
-                    action_np = int(action.cpu().numpy().squeeze())
-                else:
-                    action_np = int(action)
-                next_state, reward, terminate, truncation, info = self.env.step(action_np)
-            else:
-                # 反归一action (连续动作)
-                action_np = np.clip(action.cpu().numpy(), -1.0, 1.0)
-                action_np = action_np * (self.env.action_space.high - self.env.action_space.low) / 2 + (self.env.action_space.high + self.env.action_space.low) / 2
-                next_state, reward, terminate, truncation, info = self.env.step(action_np)
+            action_np = (self.rollout_action or self.to_env_action)(action)
+            next_state, reward, terminate, truncation, info = self.env.step(action_np)
 
             done = terminate or truncation
 
@@ -173,3 +225,66 @@ class gymEnvWrapper:
                     torch.as_tensor(reward, dtype=torch.float32).to(self.device),
                     torch.as_tensor(done, dtype=torch.float32).to(self.device),
                     info)
+
+
+class VectorEnv:
+    """每个子进程运行一个环境，训练进程持有策略并按批采样动作。"""
+    rollout_action = None
+
+    def __init__(self, config, make_env, *, num_envs=None):
+        from functools import partial
+        from config import VEC_SEED_STRIDE
+
+        n = config['num_envs'] if num_envs is None else num_envs
+        self.num_envs = n
+        if type(n) is not int or n < 2 or config['PPO']['horizon'] % n:
+            raise ValueError('horizon must be divisible by the number of environments')
+        if config['env_reproducible']:
+            raise ValueError('VecEnv requires env_reproducible=False to continue each reset sequence')
+        self.seeds = [config['seed'] + VEC_SEED_STRIDE * i for i in range(n)]
+        config['env_seeds'] = self.seeds
+        self.device = torch.device('cuda' if config.get('use_gpu') and torch.cuda.is_available() else 'cpu')
+        self.normalize = config['normalize_obs']
+        # 绑定顶层函数的参数，Windows 的向量环境子进程可以直接调用。
+        factory = partial(gym.make, config['id']) if make_env is None else partial(make_env, config)
+        # 每一步等待全部环境。SAME_STEP 能保证每次 step 都产生 n 个有效样本。
+        self.env = gym.vector.AsyncVectorEnv(
+            [factory] * n, context='spawn', shared_memory=True,
+            autoreset_mode=gym.vector.AutoresetMode.SAME_STEP)
+        self.actions = self.env.single_action_space
+
+    def close(self):
+        self.env.close()
+
+    def seed_once(self):
+        # 与单环境入口一致，第一次 reset 只设种。train_init 再无参 reset。
+        self.env.reset(seed=self.seeds)
+
+    def observation(self, obs):
+        if self.normalize:
+            space = self.env.single_observation_space
+            if np.isfinite(space.low).all() and np.isfinite(space.high).all():
+                obs = 2 * (obs - space.low) / (space.high - space.low) - 1
+        return torch.as_tensor(obs, dtype=torch.float32, device=self.device)
+
+    def reset(self):
+        return self.observation(self.env.reset()[0])
+
+    def to_env_action(self, action):
+        action = action.detach().cpu().numpy()
+        if isinstance(self.actions, gym.spaces.Box):
+            low, high = self.actions.low, self.actions.high
+            action = np.clip(action, -1., 1.) * (high - low) / 2 + (high + low) / 2
+        return action
+
+    def step(self, action):
+        actions = (self.rollout_action or self.to_env_action)(action)
+        obs, reward, terminated, truncated, info = self.env.step(actions)
+        # SAME_STEP 返回的 obs 已含新回合起点。取回真正的末状态，另存重置后的起点。
+        done = terminated | truncated
+        starts = None
+        if done.any():
+            starts = self.observation(obs[done])
+            obs[done] = np.stack(info['final_obs'][done])
+        rewards = torch.as_tensor(reward, dtype=torch.float32, device=self.device)
+        return self.observation(obs), rewards, terminated, truncated, starts

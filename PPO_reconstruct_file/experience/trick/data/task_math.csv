@@ -1,0 +1,41 @@
+﻿环境,观测空间及范围,动作空间及范围,任务结构与决策时钟,终止与截断,奖励 rₜ,奖励密度,补充依据,配置
+CartPole-v1,4 维。车位 ±4.8、杆角 ±0.419，速度无界,离散 2，左或右,回合 · 定步,车位越 ±2.4 或杆角越 ±12° 终止，500 步截断,1，含终止步,密集,https://github.com/Farama-Foundation/Gymnasium/blob/v1.1.1/gymnasium/envs/classic_control/cartpole.py,
+Pendulum-v1,3 维。cos θ、sin θ 为 ±1，角速度 ±8,"力矩 ∈ [−2,2]",持续 · 定步,200 步截断,"−(θ² + 0.1ω² + 0.001a²)，θ 归入 [−π,π)",密集,https://github.com/Farama-Foundation/Gymnasium/blob/v1.1.1/gymnasium/envs/classic_control/pendulum.py,
+LunarLander-v3,8 维。位置 ±2.5，速度与角速度 ±10，角度 ±2π，两脚接触 0/1,离散 4，关、左、主、右,回合 · 定步,"撞毁、飞出横界或着陆静止终止，1,000 步截断",ΔΦ − 0.30m − 0.03s<br>静止着陆改为 +100，撞毁或飞出改为 −100,塑形 + 终局,https://github.com/Farama-Foundation/Gymnasium/blob/v1.1.1/gymnasium/envs/box2d/lunar_lander.py#L555-L605,
+BipedalWalker-v3,"24 维。角度约 ±π，速度 ±5，接触 0/1，测距实际 [0,1]","[−1,1]⁴",回合 · 定步,"摔倒、退到起点左侧或到终点终止，1,600 步截断",Δ(130x/30 − 5∣θ∣) − 0.028∥a∥₁<br>摔倒或退界改为 −100,密集 + 失败,https://github.com/Farama-Foundation/Gymnasium/blob/v1.1.1/gymnasium/envs/box2d/bipedal_walker.py#L549-L572,
+Swimmer-v5,ℝ⁸,"[−1,1]²",持续 · 定步,"1,000 步截断",vₓ − 10⁻⁴∥a∥²,密集,https://github.com/Farama-Foundation/Gymnasium/blob/v1.1.1/gymnasium/envs/mujoco/swimmer_v5.py,
+HalfCheetah-v5,ℝ¹⁷,"[−1,1]⁶",持续 · 定步,"1,000 步截断",vₓ − 0.1∥a∥²,密集,https://github.com/Farama-Foundation/Gymnasium/blob/v1.1.1/gymnasium/envs/mujoco/half_cheetah_v5.py,
+Hopper-v5,ℝ¹¹,"[−1,1]³",回合 · 定步,"跳跃高度、躯干角或状态异常终止，1,000 步截断",vₓ + H − 0.001∥a∥²,密集,https://github.com/Farama-Foundation/Gymnasium/blob/v1.1.1/gymnasium/envs/mujoco/hopper_v5.py,
+Walker2d-v5,ℝ¹⁷,"[−1,1]⁶",回合 · 定步,"高度超出 (0.8,2) 或倾角超出 (−1,1) 终止，1,000 步截断",vₓ + H − 0.001∥a∥²,密集,https://github.com/Farama-Foundation/Gymnasium/blob/v1.1.1/gymnasium/envs/mujoco/walker2d_v5.py,
+Ant-v5,ℝ¹⁰⁵，含外力,"[−1,1]⁸",回合 · 定步,"高度超出 [0.2,1] 或状态非有限时终止，1,000 步截断","vₓ + H − 0.5∥a∥² − 0.0005∥clip(F,−1,1)∥²",密集,https://github.com/Farama-Foundation/Gymnasium/blob/v1.1.1/gymnasium/envs/mujoco/ant_v5.py,
+Humanoid-v5,ℝ³⁴⁸，含惯量、力和速度,"[−0.4,0.4]¹⁷",回合 · 定步,"躯干高度不在 (1,2) 时终止，1,000 步截断","1.25vₓ + 5H − 0.1∥a∥² − min(5×10⁻⁷∥F∥²,10)",密集,https://github.com/Farama-Foundation/Gymnasium/blob/v1.1.1/gymnasium/envs/mujoco/humanoid_v5.py,
+Humanoid-DR (自定义),ℝ³⁴⁸，隐藏随机化参数,"[−0.4,0.4]¹⁷",回合 · 定步，按局换动力学,"沿用 v5 的高度终止，1,000 步截断",建议式　r = r<sub>Humanoid-v5</sub>，改变质量、摩擦及重力,密集,https://github.com/Farama-Foundation/Gymnasium/blob/v1.1.1/gymnasium/envs/mujoco/humanoid_v5.py,
+MiniGrid-MultiRoom-N2-S4-v0,"7×7×3 编码 ∈ [0,255]，方向 0–3，任务文本",离散 7，编号 0–6,回合 · 定步,到目标终止，40 步截断,I(到目标) × (1 − 0.9t/40),稀疏,https://github.com/Farama-Foundation/Minigrid/blob/master/minigrid/envs/multiroom.py,
+MiniGrid-MultiRoom-N4-S5-v1,"7×7×3 编码 ∈ [0,255]，方向 0–3，任务文本",离散 7，编号 0–6,回合 · 定步,到目标终止，80 步截断,I(到目标) × (1 − 0.9t/80),稀疏,https://github.com/Farama-Foundation/Minigrid/blob/master/minigrid/__init__.py#L355-L366,
+MiniGrid-MultiRoom-N6-v0,"7×7×3 编码 ∈ [0,255]，方向 0–3，任务文本",离散 7，编号 0–6,回合 · 定步,到目标终止，120 步截断,I(到目标) × (1 − 0.9t/120),稀疏,https://github.com/Farama-Foundation/Minigrid/blob/master/minigrid/envs/multiroom.py,
+MiniGrid-DistShift1 → 2-v0,"7×7×3 编码 ∈ [0,255]，方向 0–3，任务文本",离散 7，编号 0–6,回合 · 定步,到目标或岩浆终止，252 步截断,I(到目标) × (1 − 0.9t/252),稀疏,https://github.com/Farama-Foundation/Minigrid/blob/master/minigrid/envs/distshift.py,
+HandManipulateBlockDense-v1,手部与物体状态 ℝ⁶¹，当前和目标位姿各 ℝ⁷,"[−1,1]²⁰",持续 · 定步,成功后继续，50 步截断,−10∥p − p<sub>目标</sub>∥ − θ，θ 为朝向误差,密集,,
+ALE/Pong-v5,"RGB 210×160×3，整数 [0,255]",离散 6,回合 · 每次动作 4 帧,"游戏结束终止，108,000 帧截断",Δ分数，赢球 +1，输球 −1,事件得分,,
+ALE/Breakout-v5,"RGB 210×160×3，整数 [0,255]",离散 4,回合 · 每次动作 4 帧,"游戏结束终止，108,000 帧截断",Δ分数，击砖计分,事件得分,,
+ALE/SpaceInvaders-v5,"RGB 210×160×3，整数 [0,255]",离散 6,回合 · 每次动作 4 帧,"游戏结束终止，108,000 帧截断",Δ分数，击中目标计分,事件得分,,
+ALE/BeamRider-v5,"RGB 210×160×3，整数 [0,255]",离散 9,回合 · 每次动作 4 帧,"游戏结束终止，108,000 帧截断",Δ分数，清除目标计分,事件得分,,
+ALE/Alien-v5,"RGB 210×160×3，整数 [0,255]",离散 18,回合 · 每次动作 4 帧,"游戏结束终止，108,000 帧截断",Δ分数，清除虫卵等计分,事件得分,,
+ALE/Amidar-v5,"RGB 210×160×3，整数 [0,255]",离散 10,回合 · 每次动作 4 帧,"游戏结束终止，108,000 帧截断",Δ分数，走格与围框计分,事件得分,,
+ALE/Seaquest-v5,"RGB 210×160×3，整数 [0,255]",离散 18,回合 · 每次动作 4 帧,"游戏结束终止，108,000 帧截断",Δ分数，击敌、救人和剩余氧气结算,事件得分,,
+ShadowHand,完整状态 211 维，裁至 ±5,"[−1,1]²⁰",回合 · 定步,掉落重置，成功换目标，预算 600 步,−10d + 1/(θ+0.1) − 0.0002∥a∥² + 250I(θ≤0.1),密集 + 成功,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/tasks/shadow_hand.py,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/cfg/task/ShadowHand.yaml
+AllegroHand,完整状态 88 维，裁至 ±5,"[−1,1]¹⁶",回合 · 定步,掉落重置，成功换目标，预算 600 步,−10d + 1/(θ+0.1) − 0.0002∥a∥² + 250I(θ≤0.1),密集 + 成功,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/tasks/allegro_hand.py,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/cfg/task/AllegroHand.yaml
+AllegroKuka Regrasping,关节、物体和关键点，ℝⁿ。n 随传感器和关键点数变化,"[−1,1]²³",回合 · 定步,掉落或达重置条件，预算 300 步,结构式　R指尖 + R抬升 + R关键点 + B到位保持 − C动作,密集 + 成功,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/tasks/allegro_kuka/allegro_kuka_base.py#L761-L800,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/cfg/task/env/regrasping.yaml
+AllegroKuka Reorientation,关节、物体和关键点，ℝⁿ。n 随传感器和关键点数变化,"[−1,1]²³",回合 · 定步,掉落或达重置条件，预算 600 步,结构式　R指尖 + R抬升 + R关键点 + B重定向 − C动作,密集 + 成功,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/tasks/allegro_kuka/allegro_kuka_base.py#L761-L800,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/cfg/task/env/reorientation.yaml
+AllegroKuka Throw,关节、物体和关键点，ℝⁿ。n 随传感器和关键点数变化,"[−1,1]²³",回合 · 定步,掉落或达重置条件，预算 300 步,结构式　R指尖 + R抬升 + R关键点 + B入筐 − C动作,密集 + 成功,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/tasks/allegro_kuka/allegro_kuka_base.py#L761-L800,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/cfg/task/env/throw.yaml
+Two-Arms Reorientation,双手与物体关键点，ℝⁿ。n 随关键点数变化,"[−1,1]⁴⁶",回合 · 定步,掉落、成功计数达上限或超时重置,结构式　R双手指尖 + R抬升 + R关键点 + B成功,密集 + 成功,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/tasks/allegro_kuka/allegro_kuka_two_arms.py#L714-L759,
+FrankaCubePush,机械臂、方块和目标位姿，界限未核实,连续，控制维数及界限未核实,回合 · 定步,到位判据和时限依任务配置,建议式　w₁(d旧 − d新) + w₂I(到位),建议密集,,
+FrankaCubeStack,默认 OSC 为 19 维，裁至 ±5,"OSC 为 [−1,1]⁷",回合 · 定步,堆好且松手终止，预算 300 步,"成功得 16，否则 0.1 max(D,A) + 1.5I(抬起) + 2A",密集 + 成功,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/tasks/franka_cube_stack.py#L632-L670,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/cfg/task/FrankaCubeStack.yaml
+Isaac Humanoid,ℝ¹⁰⁸，姿态、关节和接触等,"[−1,1]²¹",回合 · 定步,"高度低于 0.8 时重置，预算 1,000 步",Δ推进势函数 + 2 + R直立 + R朝向 − 0.01∥a∥² − 0.05E − C关节<br>摔倒改为 −1,密集 + 失败,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/tasks/humanoid.py#L287-L334,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/cfg/task/Humanoid.yaml
+Anymal,48 维，裁至 ±5,"[−1,1]¹²",回合 · 定步,躯干或膝部异常接触重置，50 秒超时,"Δt max(0, Tᵥ + 0.5Tω − 0.000025∥τ∥²)",密集,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/tasks/anymal.py#L274-L310,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/cfg/task/Anymal.yaml
+ANYmal-C Rough,机体状态、关节等。地形高度裁至 ±1,12 维关节位置偏移，缩放 0.5，未统一限幅,回合 · 20 ms,机身非法接触终止，20 秒截断,结构式　Δt(Tᵥ + 0.5Tω + 0.125R腾空 − C运动 − C接触),密集,https://github.com/isaac-sim/IsaacLab/blob/v2.1.1/source/isaaclab_tasks/isaaclab_tasks/manager_based/locomotion/velocity/velocity_env_cfg.py#L211-L252,
+Two-room GridWorld,网格位置、上一步动作和奖励。位置受地图约束,离散 5，四向或停留,回合 · 定步,到达目标终止,−0.1 − 0.5I(撞墙) + I(到达目标),步成本 + 终点,https://arxiv.org/pdf/1707.04175#page=11,
+3D Mazes,第一视角 RGB 3×84×84，输入缩放未列,离散组合，动作表依关卡,回合 · 定步,收集目标后换起点，时限由关卡指定,结构式　Σⱼ wⱼI(收集物品 j),事件得分,https://arxiv.org/pdf/1707.04175#page=11,
+3D Navigation & Memory,第一视角 RGB 3×84×84，输入缩放未列,离散组合，动作表依关卡,回合 · 定步,按关卡要求收集、返回起点或寻找目标,结构式　Σⱼ wⱼI(完成子目标 j),事件得分,https://arxiv.org/pdf/1707.04175#page=11,
+Laser-tag,第一视角 RGB 3×84×84，输入缩放未列,离散组合，动作表依关卡,回合 · 定步,按关卡结算，时限由关卡指定,结构式　Δ关卡分数，标记对手及收集物品,事件得分,https://arxiv.org/pdf/1707.04175#page=11,
+历史订单执行（EPPO）,剩余量、剩余时间、行情，特征界限未核实,订单执行决策，档位未核实,有限时域 · 定步,订单窗口结束,结构式　PA(相对 TWAP) − C市场冲击,成交反馈,https://arxiv.org/pdf/2205.09284#page=6,
+Queue-SMDP（建议自定义）,队长 0…Q，剩余服务时间及 Δt ≥ 0,离散 k 个调度方案,持续 · 事件驱动,在到达、完工等事件决策，观测窗口可截断,建议式　−∫<sub>t</sub><sup>t+Δt</sup> q(u)du − C服务 − C丢弃,区间累计,https://simpy.readthedocs.io/en/latest/topical_guides/time_and_scheduling.html,

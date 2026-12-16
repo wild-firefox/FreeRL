@@ -9,7 +9,7 @@ import sys
 
 # 独立运行此文件时也能加载 PPO_reconstruct_file 下的共享配置和环境封装。
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from config import PPO_COBFIG, TRAIN_ITERATIONS, WALKER_ABLATION  # 先设置 OpenMP 等待策略
+from config import LEGACY_PPO_CONFIG as PPO_COBFIG, TRAIN_ITERATIONS, WALKER_ABLATION  # 先设置 OpenMP 等待策略
 import torch
 import torch.nn.functional as F
 import gymnasium as gym
@@ -19,7 +19,8 @@ import time
 import numpy as np
 from torch import nn
 import copy
-from PPO2_utils import mlp, Memory, gymEnvWrapper, resume_scalar_writer
+from contextlib import closing, ExitStack
+from PPO2_utils import mlp, Memory, gymEnvWrapper, resume_scalar_writer, online_eval_env
 from torch.distributions import Normal, Categorical
 
 class Actor(nn.Module):
@@ -505,9 +506,7 @@ class PPO:
         if num_iterations is not None and (type(num_iterations) is not int or num_iterations < 1):
             raise ValueError("num_iterations must be a positive integer")
         self.config.update(num_episodes=num_episodes, num_iterations=num_iterations)
-        import copy
         self.train_env = env_wrapper
-        self.eval_env = copy.deepcopy(env_wrapper)
 
         self.train_init(self.train_env, num_episodes, model_path)
         settings = self.config['walker']
@@ -515,7 +514,7 @@ class PPO:
         self.segment_steps = settings['gae_segment_steps']
         self.extra_envs = []
 
-        try:
+        with closing(self.writer), online_eval_env(self.config) as self.eval_env, ExitStack() as lanes:
             num_envs = settings['num_envs']
             if self.segment_steps is not None and (self.segment_steps <= 0 or self.horizon % self.segment_steps):
                 raise ValueError("gae_segment_steps must divide the rollout horizon")
@@ -523,7 +522,7 @@ class PPO:
                 raise ValueError("Each sampling lane must contribute one complete GAE segment")
             self.lanes = [(env_wrapper, self.state, self.episode_reward)]
             for lane in range(1, num_envs):
-                extra = gym.make(self.config['id'])
+                extra = lanes.enter_context(gym.make(self.config['id']))
                 self.extra_envs.append(extra)
                 extra.reset(seed=self.config['seed'] + 10000 * lane)
                 wrapper = gymEnvWrapper(extra, self.config)
@@ -557,10 +556,6 @@ class PPO:
                 self.memory.clear()
 
             self.train_post(self.eval_env)
-        finally:
-            for extra in self.extra_envs:
-                extra.close()
-            self.writer.close()
                 
     
     def evaluate(self, env_wrapper, num_episodes: int,for_best_model_eval=False,best_model_path=None,for_eval_data=False) -> float:
@@ -620,12 +615,11 @@ if __name__ == "__main__":
 
     
 
-    env = gym.make(PPO_COBFIG['id'])
-    
-    env_wrapper = gymEnvWrapper(env, PPO_COBFIG)
-
-    ppo = PPO(PPO_COBFIG)
-    ppo.train(env_wrapper, num_iterations=TRAIN_ITERATIONS[PPO_COBFIG['id']])
+    with gym.make(PPO_COBFIG['id']) as env:
+        env.reset(seed=PPO_COBFIG['seed'])
+        env_wrapper = gymEnvWrapper(env, PPO_COBFIG)
+        ppo = PPO(PPO_COBFIG)
+        ppo.train(env_wrapper, num_iterations=TRAIN_ITERATIONS[PPO_COBFIG['id']])
 
     #ppo.evaluate(env_wrapper, num_episodes=10, for_best_model_eval=True,best_model_path='logs/Pendulum-v1/GAIL/20251218-111642/model_best.pth')
     ###

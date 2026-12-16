@@ -12,25 +12,71 @@ from pathlib import Path
 import shutil
 import traceback
 
-from config import TRAIN_WORKERS
+from config import PPO_COBFIG, TRAIN_ITERATIONS, TRAIN_WORKERS
 
 
-def add_workers_argument(parser):
+def resolve_agent_class(module_name):
+    # 旧入口只提供模块名，也支持“模块名:类名”。加速由同一个 PPO 实例按配置启用。
+    module, _, class_name = module_name.partition(':')
+    return getattr(import_module(module), class_name or 'PPO')
+
+
+def add_ppo_arguments(parser):
+    """普通 PPO 的运行选项。命令行只覆盖本次任务，不修改主配置。"""
+    parser.add_argument('--num-envs', type=int, default=PPO_COBFIG['num_envs'],
+                        help='一个 PPO 策略的采样环境数，须整除 horizon')
+    add_speed_arguments(parser)
+
+
+def add_speed_arguments(parser):
+    speed = parser.add_mutually_exclusive_group()
+    speed.add_argument('--use-speed', dest='use_speed', action='store_true', help='启用 PPO 共享加速')
+    speed.add_argument('--baseline', '--no-use-speed', dest='use_speed', action='store_false',
+                       help='关闭 PPO 加速，保留当前算法和 Trick')
+    parser.set_defaults(use_speed=PPO_COBFIG['use_speed'])
+
+
+def validate_ppo_arguments(parser, args, *, by_iteration=True):
+    horizon = PPO_COBFIG['PPO']['horizon']
+    if type(args.num_envs) is not int or args.num_envs < 1 or horizon % args.num_envs:
+        parser.error(f'--num-envs 必须是能整除 {horizon} 的正整数')
+    if args.num_envs > 1 and not by_iteration:
+        parser.error('向量 PPO 请加 --by-iteration，按回合训练请用 --num-envs 1')
+
+
+def apply_single_ppo_args(config, description):
+    """只处理单次运行的命令行参数，训练入口负责建环境和模型。"""
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument('--env', choices=TRAIN_ITERATIONS, default=config['id'])
+    parser.add_argument('--seed', type=int, default=config['seed'])
+    parser.add_argument('--iterations', type=int, help='默认使用 config.py 中的训练预算')
+    add_ppo_arguments(parser)
+    args = parser.parse_args()
+    validate_ppo_arguments(parser, args)
+    if args.iterations is not None and args.iterations < 1:
+        parser.error('迭代次数必须大于 0')
+    if args.env != config['id']:
+        config['log_dir'] = f'logs/{args.env}'
+    config.update(id=args.env, seed=args.seed, num_envs=args.num_envs, use_speed=args.use_speed,
+                  num_iterations=args.iterations or TRAIN_ITERATIONS[args.env])
+
+
+def add_workers_argument(parser, *, default=TRAIN_WORKERS):
     def positive_int(value):
         workers = int(value)
         if workers < 1:
             raise argparse.ArgumentTypeError("workers must be at least 1")
         return workers
 
-    parser.add_argument("--workers", type=positive_int, default=TRAIN_WORKERS,
-                        help=f"同时运行的训练进程数，默认 {TRAIN_WORKERS}")
+    parser.add_argument("--workers", type=positive_int, default=default,
+                        help=f"同时运行的训练进程数，默认 {default}")
 
 
 def _train_job(train_one, job, module_name, budget, by_iteration, log_root, log_file):
     env, seed, algo = job
     with log_file.open("w", encoding="utf-8", buffering=1) as log, redirect_stdout(log), redirect_stderr(log):
         try:
-            agent_class = import_module(module_name).PPO
+            agent_class = resolve_agent_class(module_name)
             budget_arg = {"num_iterations": budget} if by_iteration else {"num_episodes": budget}
             train_one(env, algo, seed, agent_class=agent_class, log_root=log_root, **budget_arg)
         except Exception:
@@ -38,13 +84,25 @@ def _train_job(train_one, job, module_name, budget, by_iteration, log_root, log_
             raise SystemExit(1)
 
 
-def run_batch(train_one, agent_modules, budgets, seeds, workers, *, by_iteration, batch_name, extend_batch=None):
+def run_batch(train_one, agent_modules, budgets, seeds, workers, *, by_iteration, batch_name=None, extend_batch=None,
+              report_all=False, project_dir=None, batch_dir=None):
     """按环境、种子、算法排队，任一进程结束就补一组。返回该批是否全部成功。"""
     if workers < 1:
         raise ValueError("workers must be at least 1")
-    project = Path(__file__).resolve().parent
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    batch_dir = project / "logs" / f"{batch_name}_{stamp}"
+    project = Path(project_dir).resolve() if project_dir is not None else Path(__file__).resolve().parent
+    # 指定完整批次目录时，由调用方组织实验层级。其他入口保留原来的名称和时间戳。
+    if batch_dir is not None:
+        if not by_iteration or batch_name is not None or extend_batch is not None:
+            raise ValueError("batch_dir requires a new iteration batch without batch_name or extend_batch")
+        batch_dir = Path(batch_dir).resolve()
+        batch_dir.relative_to(project / "logs")
+        if batch_dir == project / "logs" or batch_dir.exists():
+            raise FileExistsError(f"Expected a new batch directory: {batch_dir}")
+    else:
+        if batch_name is None:
+            raise ValueError("A batch_name or batch_dir is required")
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        batch_dir = project / "logs" / f"{batch_name}_{stamp}"
     progress_dir = batch_dir
     if extend_batch is not None:
         batch_dir = extend_batch.resolve(strict=True)
@@ -77,7 +135,7 @@ def run_batch(train_one, agent_modules, budgets, seeds, workers, *, by_iteration
                 while pending and len(active) < workers:
                     job = pending.popleft()
                     env, seed, algo = job
-                    name = f"{env}_{algo}_seed{seed}"
+                    name = f"{env.replace('/', '_')}_{algo}_seed{seed}"
                     log_file = job_dir / f"{name}.log"
                     process = ctx.Process(target=_train_job, name=name, args=(
                         train_one, job, agent_modules[algo], budgets[env], by_iteration, log_root, log_file))
@@ -103,5 +161,12 @@ def run_batch(train_one, agent_modules, budgets, seeds, workers, *, by_iteration
                     process.terminate()
                 process.join()
                 process.close()
+        ppo_algorithms = [algo for algo, module in agent_modules.items()
+                          if report_all or module == 'PPO2']
+        if (not failures and by_iteration and ppo_algorithms and PPO_COBFIG.get('final_eval_seeds')
+                and PPO_COBFIG['iteration_eval']['interval'] == 1 and PPO_COBFIG['PPO']['eval_episodes'] == 1):
+            from ppo_report import summarize_batch
+            summarize_batch(batch_dir, budgets, ppo_algorithms, seeds, progress_dir)
+            report(f"PPO results: {progress_dir / 'ppo_summary.csv'}")
         report(f"FINISHED completed={total - len(failures)}/{total} failed={failures}")
     return not failures

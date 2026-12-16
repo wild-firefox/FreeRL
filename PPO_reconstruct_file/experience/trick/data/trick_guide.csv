@@ -1,0 +1,40 @@
+等级,方法,建议起点,主要作用,适用限制,实验对应,出处,来源
+S,旧策略对数概率,采样时保存并冻结,同一状态与原动作构造概率比,先验比值应约为 1。动作错位会污染策略梯度,已采用,PPO 原文,https://arxiv.org/abs/1707.06347
+S,回合边界,终止与截断分开,仅真实终止关掉自举。外部截断用末状态,错误使用重置观测会把两局接在一起,已采用,Gymnasium,https://gymnasium.farama.org/tutorials/gymnasium_basics/handling_time_limits/
+S,GAE 边界,重置时清递推,不同环境分别沿时间计算,仅采满一批时仍保留末状态价值,已采用,SB3 缓冲区,https://github.com/DLR-RM/stable-baselines3/blob/v2.8.0/stable_baselines3/common/buffers.py
+S,连续动作概率,记录原始样本,同一变换下比较原始联合密度,把执行后的动作错当原始样本会改变比值,已采用,ElegantRL,https://github.com/AI4Finance-Foundation/ElegantRL/blob/931642e/elegantrl/agents/net.py#L271-L334
+S,离散动作语义,传整数动作,分类分布的 log_prob 与所执行索引一致,可能把动作 1 错转成 0,已采用,PyTorch,https://docs.pytorch.org/docs/stable/distributions.html#categorical
+S,数值检查,检查有限值与形状,对比新旧分布和样本数,先查溢出和下溢再调学习率,诊断批开启,分类分布,https://docs.pytorch.org/docs/stable/distributions.html#categorical
+S,评估隔离,独立评估环境,冻结策略及归一化统计,泄漏会高估迁移。按训练种子聚合,已采用,SB3 指南,https://stable-baselines3.readthedocs.io/en/master/guide/rl_tips.html
+A,GAE,γ 0.99，λ 0.95,减小长轨迹的估计噪声,过短的有效范围不利于延迟奖励,已采用,GAE 原文,https://arxiv.org/abs/1506.02438
+A,优势标准化,先用整批,降低批次尺度变化,小批标准化另作对照，常数批无梯度信号,整批,CleanRL,https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/ppo_continuous_action.py
+A,PPO-Clip,ε 0.2,限制代理目标对极端比值的激励,不能保证最终 KL 小，多轮更新后仍需检查,已采用,PPO 原文,https://arxiv.org/abs/1707.06347
+A,打乱小批量,2048 条分 8 批，6 轮,提高数据利用率,对前馈网络适用。轮数过多增大策略偏移,已采用,ICLR 37 项,https://iclr-blog-track.github.io/2022/03/25/ppo-implementation-details/
+A,分别建立策略与价值网络,各两层 128,降低两个目标相互干扰,像素任务独立卷积增加计算量,已采用,消融研究,https://arxiv.org/abs/2006.05990
+A,Adam 与数值稳定项,LR 3e−4，ε 1e−8,按梯度二阶矩调步长,Adam ε 与策略 clip 不同，另测 1e−5,AdamEps,CleanRL,https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/ppo_continuous_action.py
+A,梯度裁剪,分别裁至 0.5,抑制异常大梯度,分别裁剪和全局合并裁剪的阈值不同,已采用,SB3 PPO,https://github.com/DLR-RM/stable-baselines3/blob/v2.8.0/stable_baselines3/ppo/ppo.py
+A,训练诊断,每轮测 KL 与超界率,识别异常更新、过早确定和价值失配,诊断开销和早停对预算的影响分开,部分记录,ICLR 37 项,https://iclr-blog-track.github.io/2022/03/25/ppo-implementation-details/
+A,种子配对,初筛 3，复核 5,保留每个独立模型,在同组种子上选优会高估增益，需新种子复核,已采用,评估研究,https://arxiv.org/abs/2108.13264
+A,向量化采样 VecEnv,支持 8×256 并保留 1×2048 基线,共享策略批量推理，多进程并行推进环境,工程上建议支持。收益和实际加速需分别验证,六任务独立配对实验,Gymnasium,https://gymnasium.farama.org/api/vector/async_vector_env/
+B,观测标准化,混合量纲优先试,按维运行均值与方差，冻结评估统计,独热和天然有界输入不一定受益,ObsRMS,RL Zoo,https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/hyperparams/ppo.yml
+B,观测裁剪,标准化后 ±10,限制极端状态输入,掩盖有意义的尾部状态，和归一化分开验证,与 ObsRMS 同开,CleanRL,https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/ppo_continuous_action.py
+B,奖励缩放,先看价值目标尺度,用折扣累计量的标准差缩放,评价仍须使用原始任务得分,RewardRMS,CleanRL,https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/ppo_continuous_action.py
+B,奖励裁剪,异常反馈或 Atari,限制异常奖励影响,会改变不同得分的相对意义,与 RewardRMS 同开,CleanRL Atari,https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/ppo_atari.py
+B,正交初始化,隐藏层增益 √2,控制层间传播尺度,输出增益与激活函数有交互,Ortho,ICLR 37 项,https://iclr-blog-track.github.io/2022/03/25/ppo-implementation-details/
+B,策略输出层小增益,单测 0.01,让初始离散分布接近均匀,已有强先验时未必合适,ActorHead,CleanRL,https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/ppo_continuous_action.py
+B,激活函数,ReLU 与 Tanh,比较非负稀疏表征和有界表征,大输入会让 Tanh 饱和，区别于动作映射,Tanh,消融研究,https://arxiv.org/abs/2006.05990
+B,学习率衰减,固定与线性衰减成对试,降低末期破坏已学行为的风险,太早降低步长可能停在次优点,LinearLR,CleanRL,https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/ppo_continuous_action.py
+B,自适应学习率,目标 KL 0.01 起试,高维控制根据分布变化调步长,联合 KL 随动作维数变化。FreeRL 只调下一轮 Actor,AdaptiveKL,rl_games,https://github.com/Denys88/rl_games/blob/master/rl_games/common/schedulers.py
+B,KL 早停,先只记录再试,已超过目标时提前结束本批优化,实际梯度步数不再固定,未开,SB3 PPO,https://github.com/DLR-RM/stable-baselines3/blob/v2.8.0/stable_baselines3/ppo/ppo.py
+B,动作探索尺度,σ 1 与 0.5,连续控制改变初期动作覆盖,过低可能原地停留，过高易贴边,Std05 与 LogStdM1,消融研究,https://arxiv.org/abs/2006.05990
+B,熵奖励,0、0.001、0.01,离散任务增加早期探索,持续随机可能损害精细控制。联合熵随维数变化,Walker 与 DistShift,RL Zoo,https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/hyperparams/ppo.yml
+B,环境数与轨迹长度,固定每批总样本再改 N×T,比较轨迹多样性与分段估值的影响,缩短轨迹也改变 GAE 截断。Walker V3 逐条采样,V2 与 V3,ICLR 37 项,https://iclr-blog-track.github.io/2022/03/25/ppo-implementation-details/
+B,价值损失裁剪,有复现需求时再开,限制相邻优化的价值变化,受目标尺度和回报缩放影响,未开,SB3 PPO,https://stable-baselines3.readthedocs.io/en/v2.8.0/modules/ppo.html
+B,卷积与帧堆叠,像素优先 4 帧,建模局部结构和时间方向,计算成本改变。先固定分辨率,P4 + CNN,CleanRL Atari,https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/ppo_atari.py
+B,计数内奖,0.05 除以访问次数平方根,稀疏目标鼓励新颖访问,局部观测混叠，内奖与外奖分开统计,Count 与 CountGlobal,计数探索,https://arxiv.org/abs/1606.01868
+B,动作掩码,明确不可用动作时使用,采样与优化用一致合法集,掩码不能使用未来信息,未开,动作掩码研究,https://arxiv.org/abs/2006.14171
+C,LSTM 与 RIDE,先做表示和记忆的单因素对照,部分可观测与长程稀疏任务,改变训练序列和内奖，需逐项拆开,未测,MiniGrid 项目,https://github.com/Ruichu-Xia/minigrid-with-curiosity#results
+C,RND,额外预测网络,以预测误差驱动探索,不可预测噪声可能吸引策略,未测,RND 原文,https://arxiv.org/abs/1810.12894
+C,PopArt,多任务价值尺度差异大时,更新目标统计并补偿输出层,简单缩放价值标签不等价,未测,PopArt,https://arxiv.org/abs/1602.07714
+C,Symlog 与分布式价值,大跨度价值目标,压缩值域并预测离散分布,引入新损失和解码，需独立验证,未测,DreamerV3,https://arxiv.org/abs/2301.04104
+C,SimNorm,学习隐空间表征时,对潜在表征分组归一化,不替代原始状态按维标准化,未测,TD-MPC2,https://arxiv.org/abs/2310.16828

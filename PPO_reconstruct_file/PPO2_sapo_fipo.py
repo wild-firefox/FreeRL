@@ -15,7 +15,8 @@ import time
 import numpy as np
 from torch import nn
 import copy
-from PPO2_utils import  mlp, Memory, gymEnvWrapper # PolicyEnvWrapper, load_npz
+from contextlib import closing
+from PPO2_utils import mlp, Memory, gymEnvWrapper, online_eval_env
 from torch.distributions import Normal, Categorical
 
 class Actor(nn.Module):
@@ -507,25 +508,22 @@ class PPO:
     
     def train(self, env_wrapper, num_episodes, model_path: str = None):
         """PPO 独立训练的完整流程"""
-        import copy
         self.train_env = env_wrapper
-        self.eval_env = copy.deepcopy(env_wrapper)
 
         self.train_init(self.train_env, num_episodes, model_path)
 
-        while self.episode_num < self.max_episodes:
-            batch = self.explore_env(self.train_env)
-            if batch is None:
-                break
+        with closing(self.writer), online_eval_env(self.config) as self.eval_env:
+            while self.episode_num < self.max_episodes:
+                batch = self.explore_env(self.train_env)
+                if batch is None:
+                    break
 
-            last_value = self.value(torch.as_tensor(self.state, dtype=torch.float32).unsqueeze(0)).squeeze().to(self.device)
-            self.PPO_learn(batch, last_value)
-            
-            self.eval_and_save(self.eval_env)
+                last_value = self.value(torch.as_tensor(self.state, dtype=torch.float32).unsqueeze(0)).squeeze().to(self.device)
+                self.PPO_learn(batch, last_value)
+                self.eval_and_save(self.eval_env)
+                self.memory.clear()
 
-            self.memory.clear()
-            
-        self.train_post(self.eval_env)
+            self.train_post(self.eval_env)
                 
     
     def evaluate(self, env_wrapper, num_episodes: int,for_best_model_eval=False,best_model_path=None,for_eval_data=False) -> float:
@@ -580,17 +578,17 @@ if __name__ == "__main__":
     直接专用终端运行
     FreeRL> python GAIL_file/PPO2.py
     '''
-    from config import PPO_COBFIG
+    from config import LEGACY_PPO_CONFIG, PPO_COBFIG, TRAIN_ITERATIONS
+    from train_ppo_trpo import train_one
 
     
 
-    env = gym.make('BipedalWalker-v3') #('Pendulum-v1') # 注意要在PPO_COBFIG里设置 'discrete', 以及改run_id # BipedalWalker-v3
-    #env = gym.make('Pendulum-v1')
-    
-    env_wrapper = gymEnvWrapper(env, PPO_COBFIG)
-
-    ppo = PPO(PPO_COBFIG)
-    ppo.train(env_wrapper, num_episodes=500)
+    options = LEGACY_PPO_CONFIG['PPO']
+    algo = 'SAPO' if options['use_sapo'] else 'FIPO' if options['use_fipo'] else 'PPO'
+    if algo == 'PPO':
+        train_one(PPO_COBFIG['id'], algo, PPO_COBFIG['seed'], num_iterations=TRAIN_ITERATIONS[PPO_COBFIG['id']])
+    else:
+        train_one(LEGACY_PPO_CONFIG['id'], algo, LEGACY_PPO_CONFIG['seed'], agent_class=PPO, num_episodes=500)
 
     #ppo.evaluate(env_wrapper, num_episodes=10, for_best_model_eval=True,best_model_path='logs/Pendulum-v1/GAIL/20251218-111642/model_best.pth')
     ###

@@ -15,7 +15,7 @@ import sys
 
 PROJECT = Path(__file__).resolve().parent  # Walker 实验根目录，含本实验的 logs/
 sys.path.insert(0, str(PROJECT.parents[1]))  # 共享 config、train_batch 和 train_ppo_trpo
-from config import PPO_COBFIG, TRAIN_ITERATIONS, WALKER_ABLATION
+from config import LEGACY_PPO_CONFIG as PPO_COBFIG, TRAIN_ITERATIONS, WALKER_ABLATION
 from train_batch import add_workers_argument
 from train_ppo_trpo import SEEDS, train_one
 
@@ -33,11 +33,10 @@ def save_json(path, value):
 
 
 def measure(checkpoint, settings, seed, budget, terrains):
-    import gymnasium as gym
     import numpy as np
     import torch
     from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
-    from PPO2_utils import gymEnvWrapper
+    from PPO2_utils import evaluate_fixed_seeds
     from experience.walker.PPO2_walker import PPO
 
     cfg = json.loads(checkpoint.with_name("config.json").read_text(encoding="utf-8"))
@@ -63,13 +62,7 @@ def measure(checkpoint, settings, seed, budget, terrains):
     events = EventAccumulator(str(checkpoint.parent), size_guidance={'scalars': 0}).Reload()
     points = events.Scalars('Eval/Average Return')
     assert [p.step for p in points] == list(range(budget + 1))
-    returns = []
-    with torch.inference_mode():
-        for terrain in terrains:
-            with gym.make(ENV) as env:
-                wrapper = gymEnvWrapper(env, cfg)
-                wrapper.seed = terrain
-                returns.append(float(model.evaluate(wrapper, 1)))
+    returns = evaluate_fixed_seeds(model, cfg, terrains)
     return dict(seed=seed, settings=settings, steps=steps, checkpoint=str(checkpoint),
                 last100=float(np.mean([p.value for p in points[-100:]])),
                 terrain_seeds=list(terrains), returns=returns, final_mean=float(np.mean(returns)),

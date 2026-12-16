@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>FreeRL · PPO 参数与任务特征</title><style>@@STYLE@@</style></head>
+<body id="top">
+<div id="progress"></div>
+<aside id="nav">
+<a class="logo" href="#top"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#47c8ac"/><path d="M6 22 L13 13 L18 17 L26 7 M6 26 H26" stroke="#102f36" stroke-width="2.5" fill="none"/><circle cx="26" cy="7" r="2.5" fill="#102f36"/></svg>FreeRL</a>
+<div class="edition">研究笔记　 /　 PPO</div>
+<nav>
+<a href="#sec01" class="on"><span>01</span> 环境与奖励公式</a>
+<a href="#sec02"><span>02</span> 最小集合与训练成本</a>
+<a href="#sec03"><span>03</span> 公开实现的共同选择</a>
+<a href="#sec04"><span>04</span> P4 与六个假设</a>
+<a href="#sec05"><span>05</span> 实验设计与评价</a>
+<a href="#explore"><span>↳</span> 交互实验台</a>
+<a href="#sec06"><span>06</span> 三方对比</a>
+<a href="#sec07"><span>07</span> 逐项验证假设</a>
+<a href="#sec08"><span>08</span> 调参建议与下一步</a>
+<a href="#sec09"><span>A</span> 全部曲线与种子</a>
+<a href="#sec10"><span>B</span> 训练诊断与公式</a>
+</nav>
+<div class="footer">实验数据快照<br>@@DATE@@ HKT<br><a href="README.md">阅读 Markdown ↗</a><br><a href="docs/REPRODUCE.md">复现指南 ↗</a></div>
+</aside>
+<header><button id="menu" aria-label="开关目录">☰</button><b>FreeRL　 /　 PPO 实验手册</b><a href="#top">回到顶部 ↑</a></header>
+<main>
+<section class="mast">
+<div class="eyebrow"><i></i> FREE RL　 /　 任务选择与对照实验</div>
+<h1>怎样为不同环境选择 PPO 参数？</h1>
+<p>从 40 项任务中找出值得分别验证的能力，再用公开实现和配对实验判断，哪些设置能跨环境沿用。</p>
+<div class="stats">
+<div><b>06</b><small>已测任务</small></div>
+<div><b>@@CONFIGS@@</b><small>任务 × 配置</small></div>
+<div><b>@@COUNT@@</b><small>已复评 / 训练记录</small></div>
+<div><b>@@HOURS@@ <em>h</em></b><small>累计训练进程时间</small></div>
+</div>
+</section>
+<div class="readfirst"><a href="#sec01">查任务与奖励</a><a href="#cost">看难度与耗时</a><a href="#explore">查看学习曲线</a><a href="#comparison">比较开源实现</a><a href="#sec08">直接看建议</a></div>
+@@INTRO@@
+<section id="explore">
+<div class="kicker"><div><h2>交互实验台</h2><p>选择任务和训练种子，悬停或触摸曲线查看读数。各方案的种子数见图例。</p></div>
+<button class="download" id="csv">↓ 导出当前表格</button></div>
+<div id="tasks" class="tabs"></div>
+<div class="tools selection">
+<label>训练种子<select id="seed"></select></label>
+<label id="budgetSelector">训练预算 / 评估地图<select id="cohort"></select></label>
+</div>
+<small id="seaScope" hidden></small>
+<section id="triad" class="workspace" aria-label="相同种子下的比较">
+<div class="kicker"><b id="readingTitle">方案对比</b><small id="selectionNote"></small></div>
+<div id="reading"></div>
+<div class="caption"><span id="triadNote"></span>　<a href="#comparison">对比口径与出处 ↘</a></div>
+</section>
+<div class="workspace">
+<div class="tools">
+<label>滑动窗口<select id="window"><option value="1">原始值</option><option value="10">10 次</option><option value="50" selected>50 次</option><option value="100">100 次</option><option value="200">200 次</option></select></label>
+<label>横坐标<select id="axis"><option value="env">环境步数</option><option value="it">更新次数</option></select></label>
+<label class="check"><input id="band" type="checkbox" checked> ±1 SD</label>
+<label class="check"><input id="individual" type="checkbox">展开单种子曲线</label>
+</div>
+<div class="plothead"><b id="plotTitle"></b><small id="plotnote"></small></div>
+<div id="chartwrap"><canvas id="plot" role="img" aria-label="所选方案的逐次在线评估回报"></canvas><div id="cursor"></div><div id="tip"></div></div>
+<div class="legendbar"><small>点击方案控制曲线</small><button id="pick">推荐对照</button><button id="all">全选</button><button id="none">清空</button></div>
+<div id="legend"></div>
+<div class="context" id="context"></div><div id="topiclinks"></div>
+</div>
+<div class="workspace compare">
+<div class="kicker"><div><h3>按种子查看回报</h3><p>圆点代表训练种子，横线表示均值 ±1 SD。此处可切换读数，推荐始终依据固定复评。</p></div>
+<select id="metric" aria-label="比较指标"><option value="score">固定 30 回合</option><option value="tail">末 50 次均值</option><option value="last">最后一次评估</option><option value="auc">全程均值 AUC/N</option><option value="minutes">每种子分钟</option><option value="p4_delta">统一对照 P4 的配对差</option><option value="delta">按行指定对照的配对差</option></select></div>
+<div id="seedkey"></div><div class="scroll" tabindex="0"><table id="scores"></table></div>
+<small id="scorehint"></small>
+</div>
+</section>
+@@RESULTS@@
+<footer>FreeRL　 /　 PPO 实验手册　 ·　 @@DATE@@　 <a href="#top">返回顶部 ↑</a></footer>
+</main>
+<dialog id="viewer"><div><button id="zoom">查看原图</button><button id="close">关闭 ×</button></div><section><img alt="图表放大视图"></section></dialog>
+<script id="dataset" type="application/json">@@JSON@@</script><script>@@SCRIPT@@</script>
+</body></html>

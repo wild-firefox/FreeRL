@@ -1,0 +1,11 @@
+﻿task,seed,steps,minutes,path
+CartPole-v1,0,204800,0.9343526323636373,../../logs/batch_P4_20261210-164308-456184/CartPole-v1/seed_0/PPO/20261210-164311/ppo_metrics.json
+CartPole-v1,1,204800,0.9402425368626912,../../logs/batch_P4_20261210-164308-456184/CartPole-v1/seed_1/PPO/20261210-164310/ppo_metrics.json
+CartPole-v1,2,204800,1.005352294445038,../../logs/batch_P4_20261210-164308-456184/CartPole-v1/seed_2/PPO/20261210-164412/ppo_metrics.json
+CartPole-v1,3,204800,0.9991773962974548,../../logs/batch_P4_20261210-164308-456184/CartPole-v1/seed_3/PPO/20261210-164412/ppo_metrics.json
+CartPole-v1,4,204800,0.9972366333007813,../../logs/batch_P4_20261210-164308-456184/CartPole-v1/seed_4/PPO/20261210-164516/ppo_metrics.json
+Pendulum-v1,0,409600,2.0493662397066754,../../logs/batch_P4_20261210-184334-514814/Pendulum-v1/seed_0/PPO/20261210-184341/ppo_metrics.json
+Pendulum-v1,1,409600,2.0638235330581667,../../logs/batch_P4_20261210-184334-514814/Pendulum-v1/seed_1/PPO/20261210-184341/ppo_metrics.json
+Pendulum-v1,2,409600,2.1589592774709065,../../logs/batch_P4_20261210-184334-514814/Pendulum-v1/seed_2/PPO/20261210-184549/ppo_metrics.json
+Pendulum-v1,3,409600,2.1577290336290997,../../logs/batch_P4_20261210-184334-514814/Pendulum-v1/seed_3/PPO/20261210-184550/ppo_metrics.json
+Pendulum-v1,4,409600,2.15494726896286,../../logs/batch_P4_20261210-184334-514814/Pendulum-v1/seed_4/PPO/20261210-184803/ppo_metrics.json

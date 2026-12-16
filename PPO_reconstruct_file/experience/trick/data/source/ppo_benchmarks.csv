@@ -1,0 +1,44 @@
+﻿环境,PPO实现,训练预算,回报及误差,独立训练种子,训练硬件,实测分钟,来源,证据,说明
+HalfCheetah-v4,CleanRL PyTorch,1M（代码默认）,1442.64 ± 46.03,3,CPU (--no_cuda)，具体型号未核,未核实/未报告（不可补猜）,https://docs.cleanrl.dev/rl-algorithms/ppo/,A,官方pr-424表；默认配置见hyperparams；并非v5
+Walker2d-v4,CleanRL PyTorch,1M（代码默认）,2287.95 ± 571.78,3,CPU (--no_cuda)，具体型号未核,未核实/未报告（不可补猜）,https://docs.cleanrl.dev/rl-algorithms/ppo/,A,官方pr-424表；默认配置见hyperparams；并非v5
+Hopper-v4,CleanRL PyTorch,1M（代码默认）,2382.86 ± 271.74,3,CPU (--no_cuda)，具体型号未核,未核实/未报告（不可补猜）,https://docs.cleanrl.dev/rl-algorithms/ppo/,A,官方pr-424表；默认配置见hyperparams；并非v5
+Humanoid-v4,CleanRL PyTorch,1M（代码默认）,716.11 ± 49.08,3,CPU (--no_cuda)，具体型号未核,未核实/未报告（不可补猜）,https://docs.cleanrl.dev/rl-algorithms/ppo/,A,官方pr-424表；默认配置见hyperparams；并非v5
+Walker2d-v3,SB3 / RL Zoo,1M（此前记录）,3571.74 ± 807.75,1个发布模型,未核,未核实/未报告（不可补猜）,https://huggingface.co/sb3/ppo-Walker2d-v3,H,误差为评估回合，不是跨训练种子；本轮未复核模型卡
+Seaquest-v5,CleanRL JAX + EnvPool,未核实/未报告（不可补猜）,1240.30 ± 419.36,3,未核,未核实/未报告（不可补猜）,https://docs.cleanrl.dev/rl-algorithms/ppo/,A,官方表；同表Baselines=1518.33±400.35；该表预算未确认，不冒填默认值
+MultiRoom-N4-S5-v1 / N6,SB3/RL Zoo；自定义 PPO-LSTM,10M（旧Zoo配置；不是实测完成结果）,部分公开项目报0；N4旧版曾误配6房,未核,未核,未核实/未报告（不可补猜）,https://github.com/Ruichu-Xia/minigrid-with-curiosity,H,弱基线不等于环境不可解；需要核验具体版本、网络及成功率
+HandManipulateBlockDense-v1,未找到可信多种子PPO表,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,https://robotics.farama.org/envs/shadow_dexterous_hand/manipulate_block/,U,稀疏版的低成功率不能代替Dense PPO基线；HER属其他算法
+DistShift1→2,未找到完全匹配的PPO公开表,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,https://minigrid.farama.org/environments/minigrid/DistShiftEnv/,U,EPPO为定制随机布局，非此协议
+Humanoid-v5 / DR,待统一实现,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,未核实/未报告（不可补猜）,https://proceedings.mlr.press/v157/zhao21b/zhao21b.pdf,U,旧v2曲线仅先验参考
+HalfCheetah-v2,OpenAI Baselines,20M 总；每策略10M,2947.17 ± 201.11,5,未核/未报告,未核实/未报告（不可补猜）,https://ijcai.org/Proceedings/2020/0435.pdf,A,DPD 论文Mean return；Table 1 Mean
+Walker2d-v2,OpenAI Baselines,20M 总；每策略10M,3694.79 ± 224.12,5,未核/未报告,未核实/未报告（不可补猜）,https://ijcai.org/Proceedings/2020/0435.pdf,A,DPD 论文Mean return；Table 1 Mean
+Humanoid-v2,OpenAI Baselines,20M 总；每策略10M,2164.36 ± 127.4,5,未核/未报告,未核实/未报告（不可补猜）,https://ijcai.org/Proceedings/2020/0435.pdf,A,DPD 论文Mean return；Table 1 Mean
+Swimmer-v2,OpenAI Baselines,20M 总；每策略10M,97.36 ± 0.57,5,未核/未报告,未核实/未报告（不可补猜）,https://ijcai.org/Proceedings/2020/0435.pdf,A,DPD 论文Mean return；Table 1 Mean
+ShadowHand,rl_games fork,20G,10661 ± 1050,5,A100集群（论文总体）,1440–5760（每条件总体量级，非PPO专项）,https://arxiv.org/html/2603.01741v1,A,"CPO 回报 mean ± SD；Table 1；同台SAPG=12882, PBT=10294"
+AllegroHand,rl_games fork,20G,10439 ± 1282,5,A100集群（论文总体）,1440–5760（每条件总体量级，非PPO专项）,https://arxiv.org/html/2603.01741v1,A,"CPO 回报 mean ± SD；Table 1；同台SAPG=11989, PBT=13239"
+Regrasping,rl_games fork,20G,0.76 ± 0.99,5,A100集群（论文总体）,1440–5760（每条件总体量级，非PPO专项）,https://arxiv.org/html/2603.01741v1,A,"CPO 成功次数 mean ± SD；Table 1；同台SAPG=37.2, PBT=35.26"
+Reorientation,rl_games fork,20G,1.04 ± 0.98,5,A100集群（论文总体）,1440–5760（每条件总体量级，非PPO专项）,https://arxiv.org/html/2603.01741v1,A,"CPO 成功次数 mean ± SD；Table 1；同台SAPG=38.79, PBT=2.92"
+Throw,rl_games fork,20G,15.69 ± 3.34,5,A100集群（论文总体）,1440–5760（每条件总体量级，非PPO专项）,https://arxiv.org/html/2603.01741v1,A,"CPO 成功次数 mean ± SD；Table 1；同台SAPG=22.51, PBT=19.08"
+Two-Arms Reorientation,rl_games fork,20G,1.41 ± 0.8,5,A100集群（论文总体）,1440–5760（每条件总体量级，非PPO专项）,https://arxiv.org/html/2603.01741v1,A,"CPO 成功次数 mean ± SD；Table 1；同台SAPG=5.11, PBT=26.43"
+AllegroHand,rl_games fork,20G,10100,5,单GPU，型号未统一（论文总体）,2880–3600（每次实验总体，非PPO专项）,https://arxiv.org/html/2407.20230v1,A,SAPG 回报（Hand）/成功次数（Kuka）；优配置；Table 1 选各任务较优熵设置；原表为SE
+ShadowHand,rl_games fork,20G,10700,5,单GPU，型号未统一（论文总体）,2880–3600（每次实验总体，非PPO专项）,https://arxiv.org/html/2407.20230v1,A,SAPG 回报（Hand）/成功次数（Kuka）；优配置；Table 1 选各任务较优熵设置；原表为SE
+Regrasping,rl_games fork,20G,1.25,5,单GPU，型号未统一（论文总体）,2880–3600（每次实验总体，非PPO专项）,https://arxiv.org/html/2407.20230v1,A,SAPG 回报（Hand）/成功次数（Kuka）；优配置；Table 1 选各任务较优熵设置；原表为SE
+Throw,rl_games fork,20G,16.8,5,单GPU，型号未统一（论文总体）,2880–3600（每次实验总体，非PPO专项）,https://arxiv.org/html/2407.20230v1,A,SAPG 回报（Hand）/成功次数（Kuka）；优配置；Table 1 选各任务较优熵设置；原表为SE
+Reorientation,rl_games fork,20G,2.85,5,单GPU，型号未统一（论文总体）,2880–3600（每次实验总体，非PPO专项）,https://arxiv.org/html/2407.20230v1,A,SAPG 回报（Hand）/成功次数（Kuka）；优配置；Table 1 选各任务较优熵设置；原表为SE
+Two Arms Reorientation,rl_games fork,20G,1.73,5,单GPU，型号未统一（论文总体）,2880–3600（每次实验总体，非PPO专项）,https://arxiv.org/html/2407.20230v1,A,SAPG 回报（Hand）/成功次数（Kuka）；优配置；Table 1 选各任务较优熵设置；原表为SE
+Alien,作者实现/Tianshou依赖,10M interactions,1174.6,5,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/pdf/2205.09284,A,EPPO-Atari 100评估回合的平均分；Table 1
+Amidar,作者实现/Tianshou依赖,10M interactions,283.8,5,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/pdf/2205.09284,A,EPPO-Atari 100评估回合的平均分；Table 1
+Pong,作者实现/Tianshou依赖,10M interactions,20.8,5,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/pdf/2205.09284,A,EPPO-Atari 100评估回合的平均分；Table 1
+Seaquest,作者实现/Tianshou依赖,10M interactions,1110.2,5,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/pdf/2205.09284,A,EPPO-Atari 100评估回合的平均分；Table 1
+1801–1908,作者实现/Tianshou依赖,历史订单；训练交互数未核,7.43,10,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/pdf/2205.09284,A,EPPO-Order PA；Table 3
+1801–1908,作者实现/Tianshou依赖,历史订单；训练交互数未核,4.57,10,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/pdf/2205.09284,A,EPPO-Order Reward；Table 3
+1807–2002,作者实现/Tianshou依赖,历史订单；训练交互数未核,5.3,10,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/pdf/2205.09284,A,EPPO-Order PA；Table 3
+1807–2002,作者实现/Tianshou依赖,历史订单；训练交互数未核,2.75,10,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/pdf/2205.09284,A,EPPO-Order Reward；Table 3
+MultiRoom (定制),作者实现/Tianshou依赖,500 epochs,0.74,5,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/pdf/2205.09284,B,EPPO-Grid 近似最终回报；Fig.2，房间数/epoch步数未核
+Distributional-Shift (定制),作者实现/Tianshou依赖,200 epochs,0.73,5,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/pdf/2205.09284,B,EPPO-Grid 近似最终回报；Fig.2；不是标准1→2协议
+BreakoutNoFrameskip,未报告,未核,442,未核实/未报告（不可补猜）,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/html/2406.05488v1,A,"OPD-DA 三内部策略报告成绩的均值；非独立重复均值；Table I 各策略[660, 650, 637]"
+BeamRiderNoFrameskip,未报告,未核,4512,未核实/未报告（不可补猜）,未核/未报告,未核实/未报告（不可补猜）,https://arxiv.org/html/2406.05488v1,A,"OPD-DA 三内部策略报告成绩的均值；非独立重复均值；Table I 各策略[6768, 7000, 6688]"
+Walker2d-v2,作者PPO；底层库未核,约4M,3600,8,未核/未报告,未核实/未报告（不可补猜）,https://proceedings.mlr.press/v157/zhao21b/zhao21b.pdf,H/B,P2PDRL 训练回报曲线末段近似；此前对话Figure 3读图数；本轮未重新逐点校准
+Ant-v2,作者PPO；底层库未核,约4M,3700,8,未核/未报告,未核实/未报告（不可补猜）,https://proceedings.mlr.press/v157/zhao21b/zhao21b.pdf,H/B,P2PDRL 训练回报曲线末段近似；此前对话Figure 3读图数；本轮未重新逐点校准
+Humanoid-v2,作者PPO；底层库未核,约4M,2400,8,未核/未报告,未核实/未报告（不可补猜）,https://proceedings.mlr.press/v157/zhao21b/zhao21b.pdf,H/B,P2PDRL 训练回报曲线末段近似；此前对话Figure 3读图数；本轮未重新逐点校准
+Hopper-v2,作者PPO；底层库未核,约4M,1450,8,未核/未报告,未核实/未报告（不可补猜）,https://proceedings.mlr.press/v157/zhao21b/zhao21b.pdf,H/B,P2PDRL 训练回报曲线末段近似；此前对话Figure 3读图数；本轮未重新逐点校准
+HalfCheetah-v2,作者PPO；底层库未核,约4M,4000,8,未核/未报告,未核实/未报告（不可补猜）,https://proceedings.mlr.press/v157/zhao21b/zhao21b.pdf,H/B,P2PDRL 训练回报曲线末段近似；此前对话Figure 3读图数；本轮未重新逐点校准

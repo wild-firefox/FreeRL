@@ -5,7 +5,7 @@
 '''
 
 
-from config import PPO_COBFIG  # 先设置 OpenMP 等待策略
+from config import LEGACY_PPO_CONFIG, PPO_COBFIG, TRAIN_ITERATIONS  # 先设置 OpenMP 等待策略
 import torch
 import torch.nn.functional as F
 import gymnasium as gym
@@ -27,7 +27,8 @@ class Actor(nn.Module):
     def forward(self, s: torch.Tensor):
         # 这一步等价于原来的 l1、l2、mean_layer 连在一起
         mean = self.backbone(s)
-        mean = torch.tanh(mean)  # 把动作均值压到 [-1, 1]
+        if not self.config.get('squash_gaussian_action', False):
+            mean = torch.tanh(mean)
         if s.dim() == 1:
             log_std = self.log_std.squeeze(0)
         else:
@@ -455,13 +456,13 @@ if __name__ == "__main__":
 
     
 
-    env = gym.make('BipedalWalker-v3') #('Pendulum-v1') # 注意要在PPO_COBFIG里设置 'discrete', 以及改run_id # BipedalWalker-v3
-    #env = gym.make('Pendulum-v1')
-    
-    env_wrapper = gymEnvWrapper(env, PPO_COBFIG)
-
-    ppo = PPO(PPO_COBFIG)
-    ppo.train(env_wrapper, num_episodes=500)
+    from train_ppo_trpo import train_one
+    algo = PPO_COBFIG['algo']
+    if algo in ('PPO', 'PPO_lr_decay'):
+        train_one(PPO_COBFIG['id'], algo, PPO_COBFIG['seed'],
+                  num_iterations=TRAIN_ITERATIONS[PPO_COBFIG['id']])
+    else:
+        train_one(LEGACY_PPO_CONFIG['id'], algo, LEGACY_PPO_CONFIG['seed'], agent_class=PPO, num_episodes=500)
 
     #ppo.evaluate(env_wrapper, num_episodes=10, for_best_model_eval=True,best_model_path='logs/Pendulum-v1/GAIL/20251218-111642/model_best.pth')
     ###

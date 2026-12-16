@@ -16,7 +16,8 @@ import time
 from torch.utils.tensorboard import SummaryWriter
 import numpy as np
 from torch import nn
-from PPO2_utils import mlp, Memory, gymEnvWrapper, resume_scalar_writer
+from contextlib import closing
+from PPO2_utils import mlp, Memory, gymEnvWrapper, resume_scalar_writer, online_eval_env
 from torch.distributions import Normal, Categorical
 from torch.distributions import Independent, kl_divergence
 from torch.nn.utils import parameters_to_vector, vector_to_parameters
@@ -32,7 +33,8 @@ class Actor(nn.Module):
     def forward(self, s: torch.Tensor):
         # 这一步等价于原来的 l1、l2、mean_layer 连在一起
         mean = self.backbone(s)
-        mean = torch.tanh(mean)  # 把动作均值压到 [-1, 1]
+        if not self.config.get('squash_gaussian_action', False):
+            mean = torch.tanh(mean)
         if s.dim() == 1:
             log_std = self.log_std.squeeze(0)
         else:
@@ -156,6 +158,7 @@ class PPO:
 
     def load_model(self, path: str, *, resume_training=False):
         checkpoint = torch.load(path, map_location="cpu", weights_only=False)
+        self.config['squash_gaussian_action'] = checkpoint.get('squash_gaussian_action', False)
         ## 解析存储地址
         self.config['log_dir'] = os.path.dirname(path)
 
@@ -191,6 +194,7 @@ class PPO:
         torch.save({
             'iteration': iteration,  # 已完成的回合数，兼容已有 checkpoint
             'learn_iterations': self.learn_iterations,
+            'squash_gaussian_action': self.config.get('squash_gaussian_action', False),
             'env_steps': self.prior_env_steps + getattr(self, 'step', 0),
             'max_reward': self.max_reward,
             'P_state_dict': P_model.P.state_dict(),
@@ -536,6 +540,11 @@ class PPO:
         with open(path, 'w') as f:
             json.dump(self.config, f, indent=4)
 
+    def env_action(self, raw_action):
+        if not self.config['discrete'] and self.config.get('squash_gaussian_action', False):
+            return torch.tanh(raw_action)
+        return raw_action
+
     def explore_env(self, env_wrapper):
 
         #while episode_num < max_episodes:
@@ -547,7 +556,7 @@ class PPO:
             # 这里策略输出对离散/连续两类都兼容：
             action = self.pi(state_tensor.unsqueeze(0))
             action_save = action.squeeze(0).detach()
-            action_to_env = action_save  # wrapper 负责把离散动作转为整数、连续动作缩放到 Box
+            action_to_env = self.env_action(action_save)  # 缓冲区仍存原始动作，用于计算高斯概率比。
 
             next_state, reward, done, info = env_wrapper.step(self.state, action_to_env)
 
@@ -653,11 +662,10 @@ class PPO:
             raise ValueError("num_iterations must be a positive integer")
         self.config.update(num_episodes=num_episodes, num_iterations=num_iterations)
         self.train_env = env_wrapper
-        self.eval_env = copy.deepcopy(env_wrapper)
 
         self.train_init(self.train_env, num_episodes, model_path)
 
-        try:
+        with closing(self.writer), online_eval_env(self.config) as self.eval_env:
             if num_iterations is not None and self.learn_iterations == 0:
                 self.eval_and_save(self.eval_env)  # 第 0 次是更新前的基线
             while num_iterations is None or self.learn_iterations < num_iterations:
@@ -678,8 +686,10 @@ class PPO:
                 self.memory.clear()
 
             self.train_post(self.eval_env)
-        finally:
-            self.writer.close()
+        if (num_iterations is not None and self.eval_interval == 1 and
+                self.config['PPO']['eval_episodes'] == 1 and self.config.get('final_eval_seeds')):
+            from ppo_report import write_run_report
+            write_run_report(self.config['log_dir'], type(self))
 
     def evaluate(self, env_wrapper, num_episodes: int,for_best_model_eval=False,best_model_path=None,for_eval_data=False) -> float:
         if for_best_model_eval:
@@ -703,7 +713,7 @@ class PPO:
             while not done:
 
                 state_tensor = torch.as_tensor(state, dtype=torch.float32).unsqueeze(0)
-                action = self.pi(state_tensor,return_mean=True).squeeze(0).detach()
+                action = self.env_action(self.pi(state_tensor,return_mean=True).squeeze(0).detach())
                 if for_eval_data:
                     states.append(state.cpu().numpy())
                     actions.append(action.cpu().numpy())
@@ -734,17 +744,10 @@ if __name__ == "__main__":
     FreeRL> python PPO_reconstruct_file/PPO2_trpo.py
     '''
     from config import PPO_COBFIG, TRAIN_ITERATIONS
+    from train_ppo_trpo import train_one
 
-    
-
-    PPO_COBFIG['algo'] = 'TRPO'  # 可选 'PPO'、'TRPO'、'TRPO_minibatch'
-    env = gym.make(PPO_COBFIG['id'])  # 环境在 config.py 的 run_id 里选择
-    PPO_COBFIG['discrete'] = isinstance(env.action_space, gym.spaces.Discrete)
-    
-    env_wrapper = gymEnvWrapper(env, PPO_COBFIG)
-
-    ppo = PPO(PPO_COBFIG)
-    ppo.train(env_wrapper, num_iterations=TRAIN_ITERATIONS[PPO_COBFIG['id']])
+    algo = 'TRPO'  # 可选 'PPO'、'TRPO'、'TRPO_minibatch'
+    train_one(PPO_COBFIG['id'], algo, PPO_COBFIG['seed'], num_iterations=TRAIN_ITERATIONS[PPO_COBFIG['id']])
 
     #ppo.evaluate(env_wrapper, num_episodes=10, for_best_model_eval=True,best_model_path='logs/Pendulum-v1/GAIL/20251218-111642/model_best.pth')
     ###

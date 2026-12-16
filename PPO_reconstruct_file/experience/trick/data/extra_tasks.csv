@@ -1,0 +1,6 @@
+环境,控制,探索,观测,不确定性,时序,难度,来源
+CartPole-v1,0.5,0,0.5,0.5,0.5,2.0,https://gymnasium.farama.org/environments/classic_control/cart_pole/
+Pendulum-v1,1,0.5,0.5,0.5,0.5,3.0,https://gymnasium.farama.org/environments/classic_control/pendulum/
+LunarLander-v3,1,1,0.5,1,1,4.5,https://gymnasium.farama.org/environments/box2d/lunar_lander/
+BipedalWalker-v3,1.5,1,0.5,1.5,1.5,6.0,https://gymnasium.farama.org/environments/box2d/bipedal_walker/
+ANYmal-C Rough,2,1,1.5,1.5,1.5,7.5,https://github.com/isaac-sim/IsaacLab/tree/v2.1.1/source/isaaclab_tasks/isaaclab_tasks/manager_based/locomotion/velocity/config/anymal_c

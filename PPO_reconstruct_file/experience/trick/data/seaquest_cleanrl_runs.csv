@@ -1,0 +1,4 @@
+﻿seed,run_url,exp_name,host_gpu,host_gpu_count,host_cpu_count,total_timesteps,num_envs,num_steps,num_minibatches,minibatch_size,update_epochs,updates,global_step,runtime_seconds,final_logged_sps,gpu_samples_per_device,gpu0_nonzero_samples,gpu0_mean_pct,gpu0_max_pct,gpu1_nonzero_samples,gpu1_mean_pct,gpu1_max_pct
+1,https://wandb.ai/openrlbenchmark/envpool-atari/runs/37wpterm/overview,ppo_atari_envpool_xla_jax,RTX 3060 Ti,2,24,10000000,8,128,4,256,4,9765,9999360,2418,4153,80,76,33.618875,38.33,0,0,0
+2,https://wandb.ai/openrlbenchmark/envpool-atari/runs/3hx5wpyj/overview,ppo_atari_envpool_xla_jax,RTX 3060 Ti,2,24,10000000,8,128,4,256,4,9765,9999360,2420,4149,80,78,34.045875,39.33,0,0,0
+3,https://wandb.ai/openrlbenchmark/envpool-atari/runs/13a17pzl/overview,ppo_atari_envpool_xla_jax,RTX 3060 Ti,2,24,10000000,8,128,4,256,4,9765,9999360,2410,4165,79,77,34.162532,38.4,0,0,0

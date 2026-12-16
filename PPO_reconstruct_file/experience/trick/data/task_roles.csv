@@ -1,0 +1,41 @@
+环境,任务族,定位,资源建议,九项覆盖,为什么纳入或暂缓
+CartPole-v1,经典控制,候选,CPU,100000000,短期平衡可快速排查动作索引和终止信号
+Pendulum-v1,经典控制,候选,CPU,100000200,检查有界力矩和时间截断
+LunarLander-v3,Box2D,验证,CPU,100000000,离散控制与数值稳定性
+BipedalWalker-v3,Box2D,验证,CPU,200000000,验证连续 PPO 并选择 P4 动作参数化
+Swimmer-v5,MuJoCo,候选,CPU,100000200,核心组覆盖一般运动优化。可另验持续运动
+HalfCheetah-v5,MuJoCo,候选,CPU,100000200,基础连续控制可省略。持续运动需另测
+Hopper-v5,MuJoCo,候选,CPU,200000000,单足平衡留作不同形态的复核
+Walker2d-v5,MuJoCo,候选,CPU,200100000,双足平衡与核心任务重叠
+Ant-v5,MuJoCo,候选,CPU,200000000,四足形态可用于扩展
+Humanoid-v5,MuJoCo,核心,CPU,200100000,全身协调与密集反馈
+Humanoid-DR (自定义),MuJoCo,待扩展,CPU,200200000,需要额外规定质量摩擦和重力的训练与测试区间
+MiniGrid-MultiRoom-N2-S4-v0,MiniGrid,候选,CPU,010010000,定位转向和开门能力
+MiniGrid-MultiRoom-N4-S5-v1,MiniGrid,候选,CPU,020010000,N6 成功过少时的中等难度对照
+MiniGrid-MultiRoom-N6-v0,MiniGrid,核心,CPU,020010000,长程稀疏探索与记忆
+MiniGrid-DistShift1 → 2-v0,MiniGrid,扩展,CPU,000020000,冻结后换布局测试地图迁移
+HandManipulateBlockDense-v1,Robotics,待扩展,CPU 或 GPU,000102200,目标条件下的精细操作和持续控制
+ALE/Pong-v5,ALE,候选,CPU 或 GPU,002000000,追踪运动物体与击球
+ALE/Breakout-v5,ALE,候选,CPU 或 GPU,002000000,挡板控制与延迟得分
+ALE/SpaceInvaders-v5,ALE,候选,CPU 或 GPU,002000000,闪避与目标选择
+ALE/BeamRider-v5,ALE,候选,CPU 或 GPU,002000000,多车道动态决策
+ALE/Alien-v5,ALE,候选,CPU 或 GPU,012000000,迷宫路径规划与逃避
+ALE/Amidar-v5,ALE,候选,CPU 或 GPU,012000000,覆盖路线与风险权衡
+ALE/Seaquest-v5,ALE,核心,CPU 或 GPU,002000000,像素决策与动作噪声及氧气管理
+ShadowHand,Isaac Gym,候选,GPU,000102000,多指接触与物体重定向
+AllegroHand,Isaac Gym,候选,GPU,000102000,另一种手部结构
+AllegroKuka Regrasping,Isaac Gym,候选,GPU,010102000,换抓与长程操控
+AllegroKuka Reorientation,Isaac Gym,候选,GPU,000102000,机械臂与灵巧手协同
+AllegroKuka Throw,Isaac Gym,候选,GPU,010102000,投掷时机与释放
+Two-Arms Reorientation,Isaac Gym,候选,GPU,000102000,双臂协同与接触
+FrankaCubePush,Isaac Gym,候选,GPU,000101000,物体推进
+FrankaCubeStack,Isaac Gym,候选,GPU,010102000,抓取和堆叠
+Isaac Humanoid,Isaac Gym,候选,GPU,200100000,并行人体仿真。与 MuJoCo 评分分开
+Anymal,Isaac Gym,候选,GPU,200100000,四足行走与大规模采样
+ANYmal-C Rough,Isaac Lab,候选,GPU,200100000,粗糙地形训练与并行控制
+Two-room GridWorld,多任务,候选,CPU,010010000,跨房间导航和知识共享
+3D Mazes,多任务,候选,CPU 或 GPU,011010000,多任务视觉导航
+3D Navigation & Memory,多任务,候选,CPU 或 GPU,011010000,视觉与长期记忆
+Laser-tag,多任务,候选,CPU 或 GPU,001000000,对抗和反应速度
+历史订单执行（EPPO）,历史回放,待扩展,依数据而定,000000012,按时间留出评估历史非平稳性
+Queue-SMDP（建议自定义）,事件驱动,待扩展,CPU,000000221,事件时钟及持续运营

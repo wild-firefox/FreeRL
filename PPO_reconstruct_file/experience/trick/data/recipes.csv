@@ -1,0 +1,24 @@
+实现与场景,LR,γ,λ,clip,N × T,小批量,遍历或重复,熵,总交互步数,预算含义,来源
+FreeRL P4,3e−4,0.99,0.95,0.2,1 × 2048,256,6 轮,0,见分任务表,实测，每种子,../../config.py
+Baselines PPO2 连续,3e−4 退火,0.99,0.95,0.2,每环境 2048,全批分 32 份,10 轮,0,100 万,命令行默认,https://github.com/openai/baselines/blob/master/baselines/ppo2/defaults.py
+Baselines PPO2 Atari,2.5e−4 退火,0.99,0.95,0.1,每环境 128,全批分 4 份,4 轮,0.01,100 万,命令行默认,https://github.com/openai/baselines/blob/master/baselines/ppo2/defaults.py
+SB3 2.8.0 默认,3e−4,0.99,0.95,0.2,每环境 2048,64,10 轮,0,由 learn 指定,算法类无统一总步数,https://stable-baselines3.readthedocs.io/en/v2.8.0/modules/ppo.html
+Zoo Walker v3,3e−4,0.999,0.95,0.18,32 × 2048,64,10 轮,0,500 万,Zoo 目标，整批采样,https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/hyperparams/ppo.yml#L86-L98
+Zoo Lunar v3,继承默认,0.999,0.98,继承默认,16 × 1024,64,4 轮,0.01,100 万,Zoo 目标，整批采样,https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/hyperparams/ppo.yml#L113-L122
+CleanRL 连续,3e−4,0.99,0.95,0.2,1 × 2048,64,10 轮,0,100 万,脚本目标，向下取整,https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/ppo_continuous_action.py
+CleanRL Atari,2.5e−4,0.99,0.95,0.1,8 × 128,256,4 轮,0.01,1000 万,脚本目标，向下取整,https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/ppo_atari.py
+ElegantRL 931642e 默认,6e−5,0.99,0.95,0.25,每环境 2048,128,repeat 8,0.01,由示例指定,通用配置,https://github.com/AI4Finance-Foundation/ElegantRL/blob/931642e/elegantrl/train/config.py
+ElegantRL Walker 单环境,1e−4,0.97,0.93,0.25,1 × 4800,512,repeat 32,0.02,80 万,break_step 阈值,https://github.com/AI4Finance-Foundation/ElegantRL/blob/931642e/examples/demo_A2C_PPO.py#L203-L237
+ElegantRL Walker 向量,2e−4,0.98,0.93,0.25,4 × 1600,512,repeat 32,0.02,80 万,break_step 阈值,https://github.com/AI4Finance-Foundation/ElegantRL/blob/931642e/examples/demo_A2C_PPO.py#L259-L295
+RSL-RL PPO 类默认,1e−3,0.99,0.95,0.2,训练器指定,全批分 4 份,5 轮,0.01,由任务指定,类默认,https://github.com/leggedrobotics/rsl_rl/blob/main/rsl_rl/algorithms/ppo.py
+Tianshou PPO 类默认,优化器指定,0.99,0.95,0.2,训练器指定,训练器指定,训练器指定,0.01,由训练器指定,类默认,https://tianshou.org/en/stable/03_api/algorithm/modelfree/ppo.html
+RL Starter Files PPO,1e−3,0.99,0.95,0.2,16 × 128,256,4 轮,0.01,1000 万,脚本默认,https://github.com/lcswillems/rl-starter-files/blob/master/scripts/train.py
+CleanRL Seaquest JAX,2.5e−4,0.99,0.95,0.1,8 × 128,256,4 轮,0.01,1000 万,JAX 脚本默认,https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/ppo_atari_envpool_xla_jax.py
+Isaac Gym ShadowHand,5e−4,0.99,0.95,0.2,16384 × 8,32768,5 轮,0,6.5536 亿,按训练轮数上限推算,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/cfg/train/ShadowHandPPO.yaml
+Isaac Gym Humanoid,5e−4,0.99,0.95,0.2,4096 × 32,32768,5 轮,0,1.31072 亿,按训练轮数上限推算,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/cfg/train/HumanoidPPO.yaml
+Isaac Gym Anymal,3e−4,0.99,0.95,0.2,4096 × 24,32768,5 轮,0,9830.4 万,按训练轮数上限推算,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/cfg/train/AnymalPPO.yaml
+Isaac Lab ANYmal-C Rough,1e−3,0.99,0.95,0.2,4096 × 24,全批分 4 份,5 轮,0.005,1.47456 亿,按训练轮数上限推算,https://github.com/isaac-sim/IsaacLab/blob/v2.1.1/source/isaaclab_tasks/isaaclab_tasks/manager_based/locomotion/velocity/config/anymal_c/agents/rsl_rl_ppo_cfg.py
+SB3 2.8.0 DistShift1,3e−4,0.99,0.95,0.2,1 × 2048,64,10 轮,0,501760,本报告复跑,https://stable-baselines3.readthedocs.io/en/v2.8.0/modules/ppo.html
+SLM-Lab Lunar v3,Actor 5.65e−4 / Critic 5.58e−3,0.9914,0.9527,0.236 → 0.2,8 × 512,256,15 轮,1e−5,30 万,ppo_lunar_arc 的 max_frame,https://github.com/kengz/SLM-Lab/blob/master/slm_lab/spec/benchmark_arc/ppo/ppo_box2d_arc.yaml
+SLM-Lab Humanoid v5,3e−4,0.99,0.95,0.2,16 × 2048,64,10 轮,0,1000 万,已发布训练配置的 max_frame,https://huggingface.co/datasets/SLM-Lab/benchmark/blob/main/data/ppo_mujoco_arc_humanoid_2026_02_12_185439/ppo_mujoco_arc_humanoid_spec.json
+SLM-Lab Seaquest v5,2.5e−4,0.99,0.95,0.1,16 × 128,256,4 轮,0.01,1000 万,ppo_atari_arc 的 max_frame,https://github.com/kengz/SLM-Lab/blob/master/slm_lab/spec/benchmark_arc/ppo/ppo_atari_arc.yaml

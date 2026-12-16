@@ -1,4 +1,5 @@
 import os
+from copy import deepcopy
 
 # 批量训练入口先加载 config，再导入 PyTorch。空闲的 OpenMP 线程被动等待。
 os.environ['OMP_WAIT_POLICY'] = 'PASSIVE'
@@ -20,8 +21,11 @@ a_dim = {
 }
 
 algo = "PPO" # 文件夹名 可换
-TRAIN_ITERATIONS = {'CartPole-v1': 100, 'Pendulum-v1': 100, 'BipedalWalker-v3': 2000}
+TRAIN_ITERATIONS = {'CartPole-v1': 100, 'Pendulum-v1': 200, 'BipedalWalker-v3': 2000}
+P4_TRAIN_SEEDS = (0, 1, 2, 3, 4)
+FINAL_EVAL_SEEDS = tuple(range(91000, 91030))
 TRAIN_WORKERS = 2  # 批量实验同时运行的独立训练进程数，每组占一个进程
+VEC_SEED_STRIDE = 10_000  # 同一策略的各采样环境分别从 seed + i * stride 开始
 
 # Walker 控制变量实验。horizon 仍表示所有采样环境合计的步数。
 WALKER_ABLATION = {
@@ -36,14 +40,18 @@ PPO_COBFIG = {
     'log_dir': f'logs/{run_id}',
     'algo': algo, 
     'seed': 100,#42,
-    'env_reproducible': True, # True 时 训练效果可复现
+    'env_reproducible': False, # True 时一直是环境的一个种子固定跑 False 则是一个环境的种子生成器跑，均可复现
     'collect_eval_data': True,
+    'squash_gaussian_action': True,  # P4：线性高斯均值，执行动作时 tanh；离散动作忽略此项
+    'final_eval_seeds': FINAL_EVAL_SEEDS,
     'iteration_eval': {'interval': 1},  # 按迭代训练时，每完成几次 PPO_learn 做一次评估
 
-    'num_workers': 1,
     'use_gpu': False,
     'cpu_threads': 1,  # 每个 CPU 训练进程内的 PyTorch 计算线程数
 
+    # 一个任务只训练一个策略。num_envs 控制每个策略的采样环境数，与并发任务数 TRAIN_WORKERS 无关。
+    'num_envs': 1,    # 按迭代训练可改成 8，每个环境采 horizon / 8 步
+    'use_speed': True,  # 普通 PPO 和 Trick PPO 共用 CPU 加速，False 只关闭加速，保留算法和 Trick
 
     'normalize_obs': False, # 是否归一化obs 到[-1,1]，如果环境obs空间有inf边界，建议设置为False
     # pendulum
@@ -53,7 +61,7 @@ PPO_COBFIG = {
     # cartpole
     's_dim': s_dim[run_id],
     'a_dim': a_dim[run_id],
-    'discrete': False, # 是否离散动作空间，离散动作空间需要修改ppo的损失函数
+    'discrete': run_id == 'CartPole-v1',
 
 
     
@@ -89,7 +97,7 @@ PPO_COBFIG = {
         'clip_epsilon': 0.2,
         'K_epochs': 6, #10,
         'value_loss_coef': 1,
-        'ent_weight': 0.01,
+        'ent_weight': 0.0,
         'mini_batch_size': 256,#64,
         'eval_interval': 5, #2,
         'eval_episodes':1,
@@ -108,6 +116,13 @@ PPO_COBFIG = {
 
 }
 
+
+# 独立算法和历史 Walker 消融的起始配置（A 组）。
+LEGACY_PPO_CONFIG = deepcopy(PPO_COBFIG)
+LEGACY_PPO_CONFIG.update(num_envs=1, use_speed=False)  # 历史实验保留各自的采样与更新实现
+LEGACY_PPO_CONFIG['PPO']['ent_weight'] = 0.01
+LEGACY_PPO_CONFIG['squash_gaussian_action'] = False
+LEGACY_PPO_CONFIG['final_eval_seeds'] = ()
 
 '''
 activation 可选参数：

@@ -5,44 +5,57 @@
 '''
 
 
-from config import PPO_COBFIG, TRAIN_ITERATIONS  # 先设置 OpenMP 等待策略
+from config import PPO_COBFIG, TRAIN_ITERATIONS  # 先设置 OpenMP 等待策略，再导入 PyTorch。入口统一读取主配置。
 import torch
 import torch.nn.functional as F
-import gymnasium as gym
 from torch.utils.tensorboard import SummaryWriter
 import os
 import time
 import numpy as np
 from torch import nn
 import copy
-from PPO2_utils import mlp, Memory, gymEnvWrapper, resume_scalar_writer
+from contextlib import closing
+from PPO2_utils import mlp, Memory, resume_scalar_writer, online_eval_env, training_env
 from torch.distributions import Normal, Categorical
+from experience.speed.adaptive_ppo import PPOAcceleration
 
 class Actor(nn.Module):
+    rollout_backbone = None  # 仅在 speed 的 CPU 推理期间绑定，保留 forward 的其他处理
+
     def __init__(self, config, s_dim: int, hidden_dims ,a_dim: int, act=None, out_act=None, dropout=0.,layernorm=True):
         super().__init__()
         self.config = config
         self.backbone = mlp(s_dim, hidden_dims, a_dim, act=act ,out_act=out_act, dropout=dropout,layernorm=layernorm)
 
         self.log_std = nn.Parameter(torch.zeros(1, a_dim))
+        # 仅 speed 在一次采样或评估期间启用。梯度更新始终重新计算。
+        self.rollout_std_cache = None
 
     def forward(self, s: torch.Tensor):
         # 这一步等价于原来的 l1、l2、mean_layer 连在一起
-        mean = self.backbone(s)
-        mean = torch.tanh(mean)  # 把动作均值压到 [-1, 1]
+        mean = (self.rollout_backbone or self.backbone)(s)
+        if not self.config.get('squash_gaussian_action', False):
+            mean = torch.tanh(mean)  # 旧模型在高斯均值上做 tanh
+        cache = self.rollout_std_cache
+        if cache is not None and torch.is_inference_mode_enabled() and mean.ndim == 2:
+            if mean.shape not in cache:
+                cache[mean.shape] = self._std(self.log_std.expand_as(mean))
+            return mean, cache[mean.shape]
         if s.dim() == 1:
             log_std = self.log_std.squeeze(0)
         else:
             log_std = self.log_std.expand_as(mean)
-        # log_std 仍然是单独的参数，只在这里展开
-        #log_std = self.log_std.expand_as(mean)
+        return mean, self._std(log_std)
+
+    def _std(self, log_std):
         log_std = torch.clamp(log_std, self.config['PPO']['log_std_min'], self.config['PPO']['log_std_max'])
-        std = torch.exp(log_std)
-        return mean, std
+        return torch.exp(log_std)
     
 
 # 新增：离散动作用的 Actor（输出 logits）
 class ActorDiscrete(nn.Module):
+    rollout_backbone = None
+
     def __init__(self, config, s_dim: int, hidden_dims, a_dim: int):
         super().__init__()
         self.config = config
@@ -51,7 +64,7 @@ class ActorDiscrete(nn.Module):
                             dropout=config['PPO']['dropout'], layernorm=config['PPO']['layernorm'])
 
     def forward(self, s: torch.Tensor):
-        logits = self.backbone(s)  # no tanh
+        logits = (self.rollout_backbone or self.backbone)(s)  # no tanh
         return logits
 
 class Critic(nn.Module):
@@ -66,6 +79,8 @@ class Critic(nn.Module):
 
     
 class PolicyModel(nn.Module):
+    rollout_sampler = None  # 仅替换随机抽样，更新和评估仍使用原分布或均值
+
     def __init__(self, config):
         super().__init__()
         self.config = config
@@ -79,29 +94,33 @@ class PolicyModel(nn.Module):
         self.V = Critic(config, config['s_dim'], 2 * [config['PPO']['policy_mlp_dim']], 1,
                         act=act, dropout=config['PPO']['dropout'], layernorm=config['PPO']['layernorm'])
 
+    def distribution_spec(self, s):
+        """采样和新旧策略的 log_prob 统一从这里取得分布类型和构造参数。"""
+        if self.config['discrete']:
+            return Categorical, {'logits': self.P(s)}
+        mean, std = self.P(s)
+        return Normal, {'loc': mean, 'scale': std}
+
     def pi(self, s: torch.Tensor, return_dist: bool = False, return_mean: bool = False):
-        ''' 策略网络前向传播，支持离散/连续 '''
-        if self.config.get('discrete', False):
-            logits = self.P(s)
-            if return_mean:
-                # --- 修改：如果是评估/确定性测试，直接返回概率最大的动作索引 ---
-                return torch.argmax(logits, dim=-1)
-            dist = Categorical(logits=logits)
-            if return_dist:
-                return dist
-            action = dist.sample()  # shape: [batch] (LongTensor)
-            return action
-        else:
-            mean, std = self.P(s)
-            if return_mean:
-                return mean
-            dist = Normal(mean, std)
-            if return_dist:
-                return dist
-            action = dist.sample()
-            return action
-    
-    
+        dist_type, params = self.distribution_spec(s)
+        if return_mean:
+            # 评估不消耗采样随机数。常用分布直接取众数或均值。
+            if dist_type is Categorical and 'logits' in params:
+                return params['logits'].argmax(dim=-1)
+            if dist_type is Normal:
+                return params['loc']
+            dist = dist_type(**params)
+            return dist.mode if self.config['discrete'] else dist.mean
+
+        if not return_dist and self.rollout_sampler is not None:
+            action = self.rollout_sampler(dist_type, params)
+            if action is not NotImplemented:
+                return action
+
+        dist = dist_type(**params)
+        return dist if return_dist else dist.sample()
+
+
     def value(self, s: torch.Tensor):
         v_out = self.V(s)
         return v_out
@@ -119,6 +138,7 @@ def reference_learning_rate(env_steps, initial_lr, block_steps):
 
 class PPO:
     eval_by_episode = False  # 基础 PPO 的评估横轴始终是学习迭代次数
+    speed = None  # TRGPPO 等只复用采样流程的子类有独立构造函数，默认按原路径执行。
 
     def __init__(self, config):
         self.global_seed(config['seed'])
@@ -147,6 +167,7 @@ class PPO:
                 {'params': self.V.parameters(), 'lr': config['PPO']['v_lr'] ,'betas' : betas},
             ]
         )
+        self.speed = PPOAcceleration(self, config)
 
     def global_seed(self, seed: int):
         ''' 设置随机种子 '''
@@ -161,12 +182,15 @@ class PPO:
 
     def load_model(self, path: str, *, resume_training=False):
         checkpoint = torch.load(path, map_location="cpu", weights_only=False)
+        self.config['squash_gaussian_action'] = checkpoint.get('squash_gaussian_action', False)
         ## 解析存储地址
         self.config['log_dir'] = os.path.dirname(path)
 
         self.P.load_state_dict(checkpoint['P_state_dict'])
         self.V.load_state_dict(checkpoint['V_state_dict'])
         self.optim.load_state_dict(checkpoint['optim_state_dict'])
+        if self.speed is not None:
+            self.speed.configure_optimizer()
         torch.set_rng_state(checkpoint['cpu_rng_state'])
         if torch.cuda.is_available() and checkpoint.get('cuda_rng_state') is not None:
             torch.cuda.set_rng_state(checkpoint['cuda_rng_state'])
@@ -194,6 +218,7 @@ class PPO:
         P_model = copy.deepcopy(self.P_model).to('cpu')
         
         torch.save({
+            'squash_gaussian_action': self.config.get('squash_gaussian_action', False),
             'iteration': iteration,  # 已完成的回合数，兼容已有 checkpoint
             'learn_iterations': self.learn_iterations,
             'training_env_steps': getattr(self, 'step', 0),
@@ -208,78 +233,56 @@ class PPO:
         del P_model
 
     
-    def GAE(self,rewards, values, masks_1, masks_2, gamma, lam, last_value=None, MC=False,adv_norm=False):
-        ''' 计算GAE优势函数 
-        一般来说 参考：https://zhuanlan.zhihu.com/p/512327050 的3.1的做法，
-        mask_1 (td_delta) 表示 1-terminate
-        mask_2 (gae)     表示  1-(terminate or truncation)
-        令done = terminate or truncation 
-        truncation 由这里的dataset['index'] 提供
+    def GAE(self, rewards, values, masks_1, masks_2, gamma, lam, last_value=None,
+            MC=False, adv_norm=False):
+        """计算 GAE 优势函数，参考 https://zhuanlan.zhihu.com/p/512327050 第 3.1 节。
 
-        如果不提供 terminate 则都认为是0, 即 masks_1 全是1  # 这里不提供 若要提供 则需要另外学习这个terminate函数
-        如果不提供 last_value 则可以写成是tensor(0)  # 这里逻辑提供了last_value
+        单环境输入形状为 [T]，向量环境为 [T, N]。仅沿时间轴倒推，各列是独立轨迹。
+        masks_1（TD 残差）原本为 1 - terminated，控制是否使用下一状态的价值。
+        masks_2（GAE 递推）为 1 - done，done = terminated or truncated，防止跨回合递推。
+        真终止不补价值。纯时间截断的 γV(末状态) 已计入传入的 rewards，此时 masks_1
+        也置零，避免把 reset 后的初始状态价值再算进去。详见 explore_env。
+        批末未结束的环境用 last_value 补下一状态估值，不提供时按 0 处理。
 
-        return 
-        {
-            1.advantages 来更新P           使用GAE(λ)
-            2.returns    来更新V           这里写两种更新V的方式1.TD(λ) 2.Monte-Carlo(TD(1))
-        }
-        '''
+        返回 advantages 更新 Actor，returns 更新 Critic。默认使用 TD(λ) 目标
+        A + V，MC=True 时对学习奖励计算蒙特卡洛折扣回报。
+        """
         if last_value is None:
-            last_value = torch.tensor(0.0).to(self.device)
+            last_value = values.new_zeros(values.shape[1:])
+        next_values = torch.cat((values[1:], last_value.reshape(1, *values.shape[1:])))
+        # δ_t = r_t + γ V(s_{t+1}) mask_1 - V(s_t)
+        deltas = rewards + gamma * next_values * masks_1 - values
+        # A_t = δ_t + γ λ mask_2 A_{t+1}
+        advantages = self.speed.discounted_sum(deltas, gamma * lam * masks_2)
+        # 先算价值目标，再标准化策略使用的优势。
+        returns = self.speed.discounted_sum(rewards, gamma * masks_2) if MC else advantages + values
+        if adv_norm:
+            advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
+        return advantages, returns
 
-        with torch.no_grad():
-            values = torch.cat([values, last_value.unsqueeze(0)])  # batch -> batch+1
-            advantages = torch.zeros_like(rewards)
-            last_advantage = 0
-            if not MC:
-                for t in reversed(range(len(rewards))):
-                    delta = rewards[t] + gamma * values[t + 1] * masks_1[t] - values[t]
-                    advantages[t] = last_advantage = delta + gamma * lam * masks_2[t] * last_advantage
+    def action_log_prob(self, dist, actions):
+        """每条样本一个联合 log_prob，输出 [batch, 1]，已经是联合分布时保留批次轴。"""
+        if self.config['discrete']:
+            actions = actions.reshape(-1).long()
+        log_prob = dist.log_prob(actions)
+        if log_prob.ndim == 1:
+            return log_prob.unsqueeze(-1)
+        return log_prob.flatten(1).sum(dim=-1, keepdim=True)
 
-                returns = advantages + values[:-1]
-            else:
-
-                future_return = 0
-                returns = torch.zeros_like(rewards)
-                
-                for t in reversed(range(len(rewards))):
-                    # 计算 TD(λ) 的优势函数
-                    delta = rewards[t] + gamma * values[t + 1] * masks_1[t] - values[t]
-                    advantages[t] = last_advantage = delta + gamma * lam * masks_2[t] * last_advantage
-
-                    # 计算 Monte-Carlo 的 returns
-                    future_return = rewards[t] + gamma * future_return * masks_2[t]
-                    returns[t] = future_return
-            if adv_norm:
-                advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
-            del rewards, masks_1, masks_2, values
-        
-        return advantages, returns # [batch,1] ,[batch,1]
-    
     def PPO_learn(self,batch,last_value=None):
         batch_states = batch['states'] # [batch, s_dim]
         batch_actions = batch['actions'] # [batch, a_dim] or [batch,1] for discrete
-        rewards = batch['rewards']  # [batch, ]
+        rewards = batch['rewards']  # 单环境 [T]，向量环境 [T, N]
 
         with torch.no_grad():
-            value = self.value(batch_states).squeeze(-1)
+            # 网络用展平的样本。GAE 先恢复 [时间, 环境]，算完再展平做小批更新。
+            value = self.value(batch_states).reshape_as(rewards)
             old_dist = self.pi(batch_states, return_dist=True)
-            # 区分离散/连续 计算旧log_prob
-            if self.config.get('discrete', False):
-                # batch_actions 存的是 int 或 1D 张量，转换为 long
-                acts = batch_actions.view(-1).long()
-                p_log_probs = old_dist.log_prob(acts).unsqueeze(-1)  # [batch,1]
-                #print(p_log_probs.shape)
-            else:
-                p_log_probs = old_dist.log_prob(batch_actions).sum(dim=-1, keepdim=True)
+            p_log_probs = self.action_log_prob(old_dist, batch_actions)
 
-        # 计算优势函数
-        ## mask 处理
-        # 如果batch 有masks_1 这个键
-        
-        mask_1 = batch['masks_1'] if 'masks_1' in batch else torch.ones_like(rewards) # 最好是使用mask_1 来处理 terminate
-        mask_2 = batch['masks_2'] # [batch, ]
+        # 未提供 masks_1 时默认所有下一状态都可估值。
+        mask_1 = batch['masks_1'] if 'masks_1' in batch else torch.ones_like(rewards)
+        mask_2 = batch['masks_2']
 
         advantages, returns = self.GAE(rewards, value, mask_1, mask_2, 
                                        gamma=self.config['PPO']['gamma'], 
@@ -291,6 +294,7 @@ class PPO:
         
 
         ppo_mini_batch_size = self.config['PPO']['mini_batch_size']
+        ent_weight = self.config['PPO']['ent_weight']
 
         for k in range(self.config['PPO']['K_epochs']):
             # 随机打乱数据顺序,
@@ -305,13 +309,7 @@ class PPO:
 
                 # 计算新的log概率
                 p_dist = self.pi(mini_batch_states, return_dist=True)
-                if self.config.get('discrete', False):
-                    acts_m = mini_batch_actions.reshape(-1).long()  # [batch,1] -> [batch,]
-                    new_log_probs = p_dist.log_prob(acts_m).unsqueeze(-1)
-                    dist_entropy = p_dist.entropy().unsqueeze(-1).mean()  # entropy per-sample -> mean
-                else:
-                    new_log_probs = p_dist.log_prob(mini_batch_actions).sum(dim=-1, keepdim=True)
-                    dist_entropy = (p_dist.entropy().sum(dim=-1)).mean()
+                new_log_probs = self.action_log_prob(p_dist, mini_batch_actions)
 
                 # 计算比例
                 ratio = torch.exp(new_log_probs - mini_log_probs)
@@ -320,7 +318,12 @@ class PPO:
                 surr1 = ratio * mini_advantages
                 eps = self.config['PPO']['clip_epsilon']
                 surr2 = torch.clamp(ratio, 1.0 - eps, 1.0 + eps) * mini_advantages
-                policy_loss = -torch.min(surr1, surr2).mean() - self.config['PPO']['ent_weight'] * dist_entropy
+                policy_loss = -torch.min(surr1, surr2).mean()
+                if ent_weight != 0:
+                    entropy = p_dist.entropy()
+                    if entropy.ndim > 1:
+                        entropy = entropy.flatten(1).sum(dim=-1)
+                    policy_loss = policy_loss - ent_weight * entropy.mean()
 
                 # 计算价值损失
                 value_pred = self.value(mini_batch_states) # [batch,1]
@@ -348,9 +351,9 @@ class PPO:
             # 新训练：创建新目录
             current_time = time.strftime("%Y%m%d-%H%M%S")
             ## 当前文件地址的父文件夹
-            current_dir = os.path.dirname(os.path.abspath(__file__)) + '/' 
-            self.config["log_dir"] = current_dir + self.config["log_dir"] + '/' + self.config['algo'] + '/' + current_time
-            self.config["log_dir"] = os.path.abspath(self.config["log_dir"])
+            current_dir = os.path.dirname(os.path.abspath(__file__))
+            self.config["log_dir"] = os.path.abspath(os.path.join(
+                current_dir, self.config["log_dir"], self.config['algo'], current_time))
         else:
             # 续训：log_dir 已经在 load_model 里被设置成了 checkpoint 所在的目录
             print(f"Resuming logging in existing directory: {self.config['log_dir']}")
@@ -382,59 +385,112 @@ class PPO:
             json.dump(self.config, f, indent=4)
 
     
+    def env_action(self, raw_action):
+        if not self.config['discrete'] and self.config.get('squash_gaussian_action', False):
+            return raw_action.tanh()
+        return raw_action
+
+    def _inference(self, env_wrapper):
+        """采样和评估共用的推理上下文。只有这段推理期间才绑定加速函数。"""
+        return self.speed.inference(env_wrapper) if self.speed is not None else torch.no_grad()
+
+    def explore_vec_env(self, env):
+        """共享一个策略，每个环境采 horizon / num_envs 步，批末保留各自的现场。"""
+        n = self.num_envs
+        length = self.horizon // n
+        states = torch.empty((length, n, self.config['s_dim']), device=self.device)
+        if self.config['discrete']:
+            actions = torch.empty((length, n), dtype=torch.long, device=self.device)
+        else:
+            actions = torch.empty((length, n, self.config['a_dim']), device=self.device)
+        rewards = torch.empty((length, n), device=self.device)
+        masks = torch.ones_like(rewards)
+        with self._inference(env):
+            for t in range(length):
+                states[t] = self.state
+                actions[t] = self.pi(self.state)
+                next_state, reward, terminated, truncated, starts = env.step(self.env_action(actions[t]))
+                self.step += n
+                self.episode_reward += reward
+                rewards[t] = reward
+                self.state = next_state
+                done = terminated | truncated
+                if done.any():
+                    # VectorEnv 将 reset 前的末状态与重置后的起点分开。先补价值，再换起点。
+                    timeout = truncated & ~terminated
+                    if timeout.any():
+                        rewards[t, timeout] += self.config['PPO']['gamma'] * self.value(next_state[timeout]).squeeze(-1)
+                    masks[t, done] = 0
+                    for i in np.flatnonzero(done):
+                        total = self.episode_reward[i].item()
+                        self.writer.add_scalar('Episode Reward', total, self.episode_num)
+                        self.train_return.append(total)
+                        self.episode_num += 1
+                    self.episode_reward[done] = 0
+                    self.state[done] = starts
+        if torch.is_inference(self.state):
+            self.state = self.state.clone()
+        return dict(states=states.flatten(0, 1), actions=actions.flatten(0, 1),
+                    rewards=rewards, masks_1=masks, masks_2=masks.clone())
+
     def explore_env(self, env_wrapper):
-
-        #while episode_num < max_episodes:
-        while True:
-            self.step += 1
-
-            # 与环境交互一步
-            state_tensor = torch.as_tensor(self.state, dtype=torch.float32)
-            # 离散索引由 wrapper 转成整数，连续动作仍由 wrapper 缩放。
-            action = self.pi(state_tensor.unsqueeze(0)).detach().reshape(-1)
-            next_state, reward, done, info = env_wrapper.step(self.state, action)
-
-            mask_1 = 1.0 - info['terminate']
-            # mask: 1 - done，用于 GAE 中的 masks_2
-            mask_2 = 1.0 - done
-            learn_reward = reward
-            if done and not info['terminate']:
-                # 时间截断仍需 bootstrap。先计入截断末状态的价值，避免 GAE 使用 reset 后的状态。 给计算GAE时 使用 values[t + 1] 的做法 打的补丁，避免V[t+1]取到reset 后的状态
-                # PPO_file\PPO.py 的计算GAE的方法 不需要这个补丁, 因为 保存了每一步真实的 s_，可直接计算 critic(s_) 当前这样做的方法是节省内存
-                with torch.no_grad():
+        if self.num_envs > 1:
+            return self.explore_vec_env(env_wrapper)
+        with self._inference(env_wrapper):
+            # 截断补偿已计入学习奖励，两个 mask 都要在回合结束时断开。
+            keep = torch.ones((), device=self.device)
+            stop = torch.zeros_like(keep)
+            while len(self.memory) < self.horizon:
+                self.step += 1
+                state = torch.as_tensor(self.state, dtype=torch.float32)
+                action = self.pi(state.unsqueeze(0)).reshape(-1)
+                # 保存变换前的动作，执行时才做 tanh 和环境动作缩放。
+                next_state, reward, done, info = env_wrapper.step(self.state, self.env_action(action))
+                learn_reward = reward
+                if done and not info['terminate']:
+                    # 纯时间截断本应 mask_1=1、mask_2=0，仍需用 reset 前的末状态估值。
+                    # Buffer 不存 next_state，values[t+1] 可能已是新回合的起点。
+                    # 先令 learn_reward = r_t + γ V(s_{t+1})，替代这一步由 mask_1
+                    # 控制的估值项，再将 mask_1 置零。因此两个 mask 入库时相同。
+                    # 真实回合得分仍累加原始 reward。
                     learn_reward = reward + self.config['PPO']['gamma'] * self.value(next_state).squeeze(-1)
-                mask_1 = torch.zeros_like(mask_1)
-            self.memory.push(state_tensor, action, learn_reward, mask_1, mask_2)
+                mask = stop if done else keep
+                self.memory.push(state, action, learn_reward, mask, mask)
+                self.state = next_state
+                self.episode_reward += reward
 
-            self.state = next_state
-            self.episode_reward += reward
+                if done:
+                    self.writer.add_scalar('Episode Reward', self.episode_reward, self.episode_num)
+                    self.train_return.append(self.episode_reward)
+                    self.episode_num += 1
+                    target = f"/{self.max_episodes}" if self.max_episodes is not None else ""
+                    print(f"Episode {self.episode_num}{target}, Reward: {self.episode_reward}")
+                    if self.max_episodes is not None and self.episode_num >= self.max_episodes:
+                        return None
+                    self.state = env_wrapper.reset()
+                    self.episode_reward = 0.0
 
-            # episode 结束：统计一下回报，重新 reset
-            if done:
-                self.writer.add_scalar('Episode Reward', self.episode_reward, self.episode_num)
-                self.train_return.append(self.episode_reward)
-                self.episode_num += 1
-                target = f"/{self.max_episodes}" if self.max_episodes is not None else ""
-                print(f"Episode {self.episode_num}{target}, Reward: {self.episode_reward}")
-                
-                if self.max_episodes is not None and self.episode_num >= self.max_episodes:
-                    return None
-                self.state = env_wrapper.reset()
-                self.episode_reward = 0.0
-            
-            if len(self.memory) == self.horizon:
-                mem = self.memory.sample()
-                batch = {
-                    'states': torch.stack(mem.state).to(self.device),
-                    'actions': torch.stack(mem.action).to(self.device),
-                    'rewards': torch.stack(mem.reward).to(self.device),
-                    'masks_1': torch.stack(mem.mask_1).to(self.device),
-                    'masks_2': torch.stack(mem.mask_2).to(self.device),
-                }
-                return batch
+        # 离开 inference_mode 后组装普通张量，供末状态估值及反向传播使用。
+        if isinstance(self.state, torch.Tensor) and torch.is_inference(self.state):
+            self.state = self.state.clone()
+        mem = self.memory.sample()
+        return {
+            'states': torch.stack(mem.state).to(self.device),
+            'actions': torch.stack(mem.action).to(self.device),
+            'rewards': torch.stack(mem.reward).to(self.device),
+            'masks_1': torch.stack(mem.mask_1).to(self.device),
+            'masks_2': torch.stack(mem.mask_2).to(self.device),
+        }
 
     def train_init(self, env_wrapper, num_episodes, model_path: str = None):
         """训练前的初始化工作"""
+        self.num_envs = self.config.get('num_envs', 1)
+        if type(self.num_envs) is not int or self.num_envs < 1 or self.config['PPO']['horizon'] % self.num_envs:
+            raise ValueError('num_envs 必须是能整除 horizon 的正整数')
+        if getattr(env_wrapper, 'num_envs', 1) != self.num_envs:
+            raise ValueError('配置中的 num_envs 与训练环境数量不一致')
+        if self.num_envs > 1 and num_episodes is not None:
+            raise ValueError('向量环境按 num_iterations 设置总预算')
         if model_path is not None and os.path.exists(model_path):
             start_iter = self.load_model(model_path, resume_training=True)
             resume = True
@@ -453,7 +509,7 @@ class PPO:
                               else self.config['PPO']['eval_interval'])
 
         self.episode_num = start_iter
-        self.episode_reward = 0.0
+        self.episode_reward = torch.zeros(self.num_envs, device=self.device) if self.num_envs > 1 else 0.0
         self.train_return = []
         
         self.state = env_wrapper.reset()
@@ -479,21 +535,20 @@ class PPO:
         self.evaluate(env_wrapper, 10, for_best_model_eval=for_best_model_eval,for_eval_data=self.config['collect_eval_data'])
 
     
-    def train(self, env_wrapper, num_episodes=None, model_path: str = None, *, num_iterations=None):
+    def train(self, env_wrapper, num_episodes=None, model_path: str = None, *, num_iterations=None,
+              eval_env_wrapper=None, make_eval_env=None):
         """二选一：训练到指定回合数，或训练到累计完成 N 次 PPO_learn。"""
         if (num_episodes is None) == (num_iterations is None):
             raise ValueError("Specify exactly one of num_episodes and num_iterations")
         if num_iterations is not None and (type(num_iterations) is not int or num_iterations < 1):
             raise ValueError("num_iterations must be a positive integer")
         self.config.update(num_episodes=num_episodes, num_iterations=num_iterations)
-        import copy
         self.train_env = env_wrapper
-        self.eval_env = copy.deepcopy(env_wrapper)
 
         self.train_init(self.train_env, num_episodes, model_path)
         use_lr_decay = self.config['algo'].upper() in ('PPO_LR_DECAY', 'TRGPPO_LR_DECAY')
 
-        try:
+        with closing(self.writer), online_eval_env(self.config, eval_env_wrapper, make_eval_env) as self.eval_env:
             if num_iterations is not None and self.learn_iterations == 0:
                 self.eval_and_save(self.eval_env)  # 第 0 次是更新前的基线
             while num_iterations is None or self.learn_iterations < num_iterations:
@@ -507,7 +562,13 @@ class PPO:
                 if batch is None:
                     break
 
-                last_value = self.value(torch.as_tensor(self.state, dtype=torch.float32).unsqueeze(0)).squeeze().to(self.device)
+                with torch.no_grad():
+                    last_states = torch.as_tensor(self.state, dtype=torch.float32, device=self.device)
+                    if self.num_envs == 1:
+                        last_states = last_states.unsqueeze(0)
+                    last_value = self.value(last_states).squeeze(-1)
+                    if self.num_envs == 1:
+                        last_value = last_value.squeeze(0)
                 self.PPO_learn(batch, last_value)
                 if use_lr_decay:
                     self.writer.add_scalar('LearningRate/ActorAndCritic', lr, self.learn_iterations)
@@ -515,8 +576,10 @@ class PPO:
                 self.memory.clear()
 
             self.train_post(self.eval_env)
-        finally:
-            self.writer.close()
+        if (num_iterations is not None and self.eval_interval == 1 and
+                self.config['PPO']['eval_episodes'] == 1 and self.config.get('final_eval_seeds')):
+            from ppo_report import write_run_report
+            write_run_report(self.config['log_dir'], type(self), make_eval_env=make_eval_env)
                 
     
     def evaluate(self, env_wrapper, num_episodes: int,for_best_model_eval=False,best_model_path=None,for_eval_data=False) -> float:
@@ -532,28 +595,26 @@ class PPO:
         
         total_reward = []
         total_step = []
-        for episode in range(num_episodes):
-            state = env_wrapper.reset()
-            done = False
-            episode_reward = 0.0
-            episode_steps = 0
-            
-            while not done:
+        with self._inference(env_wrapper):
+            for _ in range(num_episodes):
+                state = env_wrapper.reset()
+                done = False
+                episode_reward = 0.0
+                episode_steps = 0
 
-                state_tensor = torch.as_tensor(state, dtype=torch.float32).unsqueeze(0)
-                action = self.pi(state_tensor,return_mean=True).squeeze(0).detach()
-                if for_eval_data:
-                    states.append(state.cpu().numpy())  
-                    actions.append(action.cpu().numpy())
-                next_state, reward, done, info = env_wrapper.step(state, action)
-                episode_reward += reward
-                episode_steps += 1
-                state = next_state
+                while not done:
+                    state_tensor = torch.as_tensor(state, dtype=torch.float32).unsqueeze(0)
+                    action = self.env_action(self.pi(state_tensor,return_mean=True).squeeze(0).detach())
+                    if for_eval_data:
+                        states.append(state.cpu().numpy())
+                        actions.append(action.cpu().numpy())
+                    next_state, reward, done, info = env_wrapper.step(state, action)
+                    episode_reward += reward
+                    episode_steps += 1
+                    state = next_state
 
-                
-            total_reward.append(episode_reward.cpu().numpy())
-            total_step.append(episode_steps)
-        #avg_reward_step = [reward/step for reward, step in zip(total_reward, total_step)]
+                total_reward.append(episode_reward.cpu().numpy())
+                total_step.append(episode_steps)
 
         if for_eval_data:
             np.savez(os.path.join(self.config["log_dir"] , 'eval_data.npz'), states=np.array(states), actions=np.array(actions),index = np.array(total_step))
@@ -566,22 +627,33 @@ class PPO:
         return np.mean(total_reward)
     
 if __name__ == "__main__":
-
     '''
     直接专用终端运行
-    FreeRL> python GAIL_file/PPO2.py
+    FreeRL> python PPO_reconstruct_file/PPO2.py
+    可加 --baseline 使用普通版，或 --num-envs 8 切换向量采样。
     '''
-    if not PPO_COBFIG['use_gpu']:
-        torch.set_num_threads(PPO_COBFIG['cpu_threads'])
+    import sys
 
-    
+    config = copy.deepcopy(PPO_COBFIG)
+    # 直接运行用 config.py 的设置，传了命令行参数才覆盖本次配置。
+    if len(sys.argv) > 1:
+        from train_batch import apply_single_ppo_args
+        apply_single_ppo_args(config, __doc__)
 
-    env = gym.make(PPO_COBFIG['id'])
-    
-    env_wrapper = gymEnvWrapper(env, PPO_COBFIG)
+    if not config['use_gpu']:
+        torch.set_num_threads(config['cpu_threads'])
 
-    ppo = PPO(PPO_COBFIG)
-    ppo.train(env_wrapper, num_iterations=TRAIN_ITERATIONS[PPO_COBFIG['id']])
+    # 创建训练环境。num_envs 为 1 时使用单环境，大于 1 时使用向量环境。
+    with training_env(config) as env_wrapper:
+        # 两种运行方式使用同一个 PPO，是否加速由 config['use_speed'] 控制。
+        ppo = PPO(config)
 
-    #ppo.evaluate(env_wrapper, num_episodes=10, for_best_model_eval=True,best_model_path='logs/Pendulum-v1/GAIL/20251218-111642/model_best.pth')
-    ###
+        config['agent_class'] = type(ppo).__name__
+        num_iterations = config.get('num_iterations', TRAIN_ITERATIONS[config['id']])
+        ppo.train(env_wrapper, num_iterations=num_iterations)
+        if config['use_speed']:
+            print('采样优化', ppo.speed.last_rollout_optimizations)
+
+        # 单独评估时，先创建 ppo 和 env_wrapper，再指定模型路径，例如
+        # ppo.evaluate(env_wrapper, num_episodes=10, for_best_model_eval=True, best_model_path='logs/Pendulum-v1/PPO/20251218-111642/model_best.pth')
+        ###

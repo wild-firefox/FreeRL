@@ -1,0 +1,18 @@
+任务,实现,公开回报,预算,如何理解,来源
+BipedalWalker-v3,SB3 模型卡,288.30 ± 2.23,500 万步,发布模型的回合统计,https://huggingface.co/sb3/ppo-BipedalWalker-v3
+BipedalWalker-v3,ElegantRL 931642e 示例日志,279.37 ± 1.30,79.7 万步,单环境函数后的末行 avgR 与 stdR，注释路径标为 VecPPO，不能确定实跑配方,https://github.com/AI4Finance-Foundation/ElegantRL/blob/931642e/examples/demo_A2C_PPO.py#L240-L254
+BipedalWalker-v3,ElegantRL 931642e 示例日志,264.75 ± 74.00,77.4 万步,向量函数后的日志末行，非训练种子方差,https://github.com/AI4Finance-Foundation/ElegantRL/blob/931642e/examples/demo_A2C_PPO.py#L300-L322
+LunarLander-v3,SB3 社区模型,258.23 ± 17.85,1007616 步,单个模型确定性评估 20 回合，误差为回合 SD，非官方多种子基准,https://huggingface.co/newt886/lunar_landing/blob/main/README.md
+LunarLander-v2,SB3 模型卡,233.56 ± 53.89,100 万步,发布模型评估，版本与 FreeRL v3 不同,https://huggingface.co/sb3/ppo-LunarLander-v2
+Humanoid-v5,pdarl 论文 PPO,671.1 ± 79.1,100 万步,表 7。10 个种子每个取最后 5 个评估点平均。误差为 2 SEM,https://arxiv.org/pdf/2603.10199#page=32
+Humanoid-v5,pdarl 论文 PPO,941.5 ± 182.6,300 万步,表 7。与 100 万步同口径。FreeRL 在该点未保留同协议复评,https://arxiv.org/pdf/2603.10199#page=32
+Humanoid-v4,CleanRL PyTorch,716.11 ± 49.08,100 万步默认,3 种子，官方 pr-424 表，版本不同,https://docs.cleanrl.dev/rl-algorithms/ppo/#ppo_continuous_actionpy
+Seaquest-v5,CleanRL JAX + EnvPool,1240.30 ± 419.36,"同名 W&B 记录 9,999,360 步",官方 3 种子表为训练曲线统计，未逐一匹配运行 ID,https://docs.cleanrl.dev/rl-algorithms/ppo/#ppo_atari_envpool_xla_jaxpy
+Seaquest-v5,Baselines PPO2 CNN,1518.33 ± 400.35,表内未明示,CleanRL 同表第二列，种子数未单独核定,https://docs.cleanrl.dev/rl-algorithms/ppo/#ppo_atari_envpool_xla_jaxpy
+SeaquestNoFrameskip-v4,SB3 模型卡,1782.00 ± 43.31,1000 万步,旧版环境包装和奖励口径不同,https://huggingface.co/sb3/ppo-SeaquestNoFrameskip-v4
+MultiRoom-N6,SB3 PPO · DMGT 论文,0.000 ± 0.000,200 万步,从零训练，5 个训练种子，误差按所有测试回合汇总,https://arxiv.org/pdf/2611.07934#page=9
+MultiRoom-N6,公开探索项目,PPO-LSTM 0.00,无内奖基线的预算未列明,同项目 RIDE 0.60、新颖性内奖 0.57。N6 约 300 万帧是新颖性首次解决量级,https://github.com/Ruichu-Xia/minigrid-with-curiosity#results
+DistShift1 → 2,同协议普通 PPO,未核实,—,另用 SB3 2.8.0 跑同一次冻结迁移协议,https://minigrid.farama.org/environments/minigrid/DistShiftEnv/
+LunarLander-v3,SLM-Lab PPO,183.30,30 万,官方 benchmark 的 MA，最多 4 个 session，非冻结复评,https://github.com/kengz/SLM-Lab/blob/master/docs/BENCHMARKS.md#21-lunarlander-v3
+Humanoid-v5,SLM-Lab PPO,2661.26,1000 万,官方 trial 的 total_reward_ma，训练预算约为 P4 两倍,https://huggingface.co/datasets/SLM-Lab/benchmark/blob/main/data/ppo_mujoco_arc_humanoid_2026_02_12_185439/ppo_mujoco_arc_humanoid_t0_trial_metrics_scalar.json
+Seaquest-v5,SLM-Lab PPO,1775.14,1000 万 max_frame,官方 benchmark 的 MA，帧计数与回报口径另见配方,https://github.com/kengz/SLM-Lab/blob/master/docs/BENCHMARKS.md#phase-4-atari

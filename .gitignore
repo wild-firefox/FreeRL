@@ -1,22 +1,14 @@
+__pycache__/
+logs/
+/PPO_reconstruct_file/experience/speed/archive/
+
 /.vscode
 /Actor-Critic_file
-/MAAC_file/__pycache__
 /study.ipynb
 /test.py
 test copy.py
-/DQN_file/__pycache__
-/MADDPG_file/__pycache__
-/DDPG_file/__pycache__
-/PPO_file/__pycache__
-/TD3_file/__pycache__
-/SAC_file/__pycache__
-/MAAC_file/__pycache__
-/MAPPO_file/__pycache__
-/ENVELOPE_MORL_file/__pycache__
-/REINFORCE_file/__pycache__
 
 /PPO_advance/results
-/PPO_advance/__pycache__
 
 /PPO_file/results
 /PPO_ddp
@@ -25,8 +17,6 @@ test copy.py
 /MAPPO_file/results
 
 /MAIL
-/GAIL_file/__pycache__
-/GAIL_file/logs/Pendulum-v1/MAIL
 /GAIL_file/test.*
 /GAIL_file/MAIL*
 /GAIL_file/MAIL_origin/
@@ -34,11 +24,6 @@ test copy.py
 /GAIL_file/layers.py
 /GAIL_file/GAIL copy.py
 
-/GAIL_file/logs/
-/GNN_RL/logs
 /GNN_RL/
-*/logs/
-/PPO_reconstruct_file/experience/walker/logs/
-/PPO_reconstruct_file/experience/walker/__pycache__/
-*/__pycache__/
 /PPO_reconstruct_file/PPO2_trgppo_lookup.py
+PPO_reconstruct_file/experience/multi_ppo

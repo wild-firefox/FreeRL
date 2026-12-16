@@ -1,0 +1,41 @@
+﻿环境,任务族,定位,资源建议,为什么纳入或暂缓,控制,探索,观测,不确定性,时序,难度,评分,来源,运动平衡,长程探索,视觉噪声,动力学迁移,地图迁移,精细操作,持续任务,事件时钟,历史漂移
+CartPole-v1,经典控制,候选,CPU,短期平衡可快速排查动作索引和终止信号,0.5,0.0,0.5,0.5,0.5,2.0,补评,https://gymnasium.farama.org/environments/classic_control/cart_pole/,1,0,0,0,0,0,0,0,0
+Pendulum-v1,经典控制,候选,CPU,检查有界力矩和时间截断,1.0,0.5,0.5,0.5,0.5,3.0,补评,https://gymnasium.farama.org/environments/classic_control/pendulum/,1,0,0,0,0,0,2,0,0
+LunarLander-v3,Box2D,验证,CPU,离散控制与数值稳定性,1.0,1.0,0.5,1.0,1.0,4.5,补评,https://gymnasium.farama.org/environments/box2d/lunar_lander/,1,0,0,0,0,0,0,0,0
+BipedalWalker-v3,Box2D,验证,CPU,验证连续 PPO 并选择 P4 动作参数化,1.5,1.0,0.5,1.5,1.5,6.0,补评,https://gymnasium.farama.org/environments/box2d/bipedal_walker/,2,0,0,0,0,0,0,0,0
+Swimmer-v5,MuJoCo,候选,CPU,核心组覆盖一般运动优化。可另验持续运动,1.0,0.5,0.5,0.5,0.5,3.0,资料量表,https://gymnasium.farama.org/environments/mujoco/swimmer/,1,0,0,0,0,0,2,0,0
+HalfCheetah-v5,MuJoCo,候选,CPU,基础连续控制可省略。持续运动需另测,1.5,0.5,0.5,0.5,1.0,4.0,资料量表,https://gymnasium.farama.org/environments/mujoco/half_cheetah/,1,0,0,0,0,0,2,0,0
+Hopper-v5,MuJoCo,候选,CPU,单足平衡留作不同形态的复核,1.5,1.0,0.5,0.5,1.0,4.5,资料量表,https://gymnasium.farama.org/environments/mujoco/hopper/,2,0,0,0,0,0,0,0,0
+Walker2d-v5,MuJoCo,候选,CPU,双足平衡与核心任务重叠,2.0,1.0,0.5,0.5,1.5,5.5,资料量表,https://gymnasium.farama.org/environments/mujoco/walker2d/,2,0,0,1,0,0,0,0,0
+Ant-v5,MuJoCo,候选,CPU,四足形态可用于扩展,2.0,1.0,1.0,0.5,1.5,6.0,资料量表,https://gymnasium.farama.org/environments/mujoco/ant/,2,0,0,0,0,0,0,0,0
+Humanoid-v5,MuJoCo,核心,CPU,全身协调与密集反馈,2.0,1.5,1.5,0.5,2.0,7.5,资料量表,https://gymnasium.farama.org/environments/mujoco/humanoid/,2,0,0,1,0,0,0,0,0
+Humanoid-DR (自定义),MuJoCo,待扩展,CPU,需要额外规定质量摩擦和重力的训练与测试区间,2.0,1.5,1.5,2.0,2.0,9.0,资料量表,https://proceedings.mlr.press/v157/zhao21b/zhao21b.pdf,2,0,0,2,0,0,0,0,0
+MiniGrid-MultiRoom-N2-S4-v0,MiniGrid,候选,CPU,定位转向和开门能力,0.5,0.5,1.0,0.5,1.0,3.5,资料量表,https://minigrid.farama.org/environments/minigrid/MultiRoomEnv/,0,1,0,0,1,0,0,0,0
+MiniGrid-MultiRoom-N4-S5-v1,MiniGrid,候选,CPU,N6 成功过少时的中等难度对照,0.5,1.5,1.5,1.0,1.5,6.0,资料量表,https://minigrid.farama.org/environments/minigrid/MultiRoomEnv/,0,2,0,0,1,0,0,0,0
+MiniGrid-MultiRoom-N6-v0,MiniGrid,核心,CPU,长程稀疏探索与记忆,0.5,2.0,1.5,1.0,2.0,7.0,资料量表,https://minigrid.farama.org/environments/minigrid/MultiRoomEnv/,0,2,0,0,1,0,0,0,0
+MiniGrid-DistShift1 → 2-v0,MiniGrid,扩展,CPU,冻结后换布局测试地图迁移,0.5,1.0,1.5,2.0,1.0,6.0,资料量表,https://minigrid.farama.org/environments/minigrid/DistShiftEnv/,0,0,0,0,2,0,0,0,0
+HandManipulateBlockDense-v1,Robotics,待扩展,CPU 或 GPU,目标条件下的精细操作和持续控制,2.0,1.5,1.5,1.0,1.5,7.5,资料量表,https://robotics.farama.org/envs/shadow_dexterous_hand/manipulate_block/,0,0,0,1,0,2,2,0,0
+ALE/Pong-v5,ALE,候选,CPU 或 GPU,追踪运动物体与击球,0.5,0.5,1.5,0.5,0.5,3.5,资料量表,https://ale.farama.org/environments/pong/,0,0,2,0,0,0,0,0,0
+ALE/Breakout-v5,ALE,候选,CPU 或 GPU,挡板控制与延迟得分,0.5,1.0,1.5,0.5,1.0,4.5,资料量表,https://ale.farama.org/environments/breakout/,0,0,2,0,0,0,0,0,0
+ALE/SpaceInvaders-v5,ALE,候选,CPU 或 GPU,闪避与目标选择,0.5,1.0,1.5,0.5,1.5,5.0,资料量表,https://ale.farama.org/environments/space_invaders/,0,0,2,0,0,0,0,0,0
+ALE/BeamRider-v5,ALE,候选,CPU 或 GPU,多车道动态决策,1.0,1.5,1.5,0.5,1.5,6.0,资料量表,https://ale.farama.org/environments/beam_rider/,0,0,2,0,0,0,0,0,0
+ALE/Alien-v5,ALE,候选,CPU 或 GPU,迷宫路径规划与逃避,1.0,1.5,1.5,0.5,2.0,6.5,资料量表,https://ale.farama.org/environments/alien/,0,1,2,0,0,0,0,0,0
+ALE/Amidar-v5,ALE,候选,CPU 或 GPU,覆盖路线与风险权衡,1.0,1.5,2.0,0.5,2.0,7.0,资料量表,https://ale.farama.org/environments/amidar/,0,1,2,0,0,0,0,0,0
+ALE/Seaquest-v5,ALE,核心,CPU 或 GPU,像素决策与动作噪声及氧气管理,1.0,1.5,2.0,1.5,2.0,8.0,资料量表,https://ale.farama.org/environments/seaquest/,0,0,2,0,0,0,0,0,0
+ShadowHand,Isaac Gym,候选,GPU,多指接触与物体重定向,2.0,1.5,1.5,1.5,1.5,8.0,资料量表,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/tasks/shadow_hand.py,0,0,0,1,0,2,0,0,0
+AllegroHand,Isaac Gym,候选,GPU,另一种手部结构,2.0,1.5,1.5,1.0,1.5,7.5,资料量表,https://arxiv.org/html/2407.20230v1,0,0,0,1,0,2,0,0,0
+AllegroKuka Regrasping,Isaac Gym,候选,GPU,换抓与长程操控,2.0,2.0,1.5,1.5,2.0,9.0,资料量表,https://arxiv.org/html/2407.20230v1,0,1,0,1,0,2,0,0,0
+AllegroKuka Reorientation,Isaac Gym,候选,GPU,机械臂与灵巧手协同,2.0,2.0,2.0,1.5,2.0,9.5,资料量表,https://arxiv.org/html/2407.20230v1,0,0,0,1,0,2,0,0,0
+AllegroKuka Throw,Isaac Gym,候选,GPU,投掷时机与释放,2.0,2.0,1.5,1.5,2.0,9.0,资料量表,https://arxiv.org/html/2407.20230v1,0,1,0,1,0,2,0,0,0
+Two-Arms Reorientation,Isaac Gym,候选,GPU,双臂协同与接触,2.0,2.0,2.0,2.0,2.0,10.0,资料量表,https://arxiv.org/html/2603.01741v1,0,0,0,1,0,2,0,0,0
+FrankaCubePush,Isaac Gym,候选,GPU,物体推进,1.5,1.0,1.5,1.0,1.5,6.5,资料量表,https://arxiv.org/html/2603.01741v1,0,0,0,1,0,1,0,0,0
+FrankaCubeStack,Isaac Gym,候选,GPU,抓取和堆叠,2.0,1.5,1.5,1.0,1.5,7.5,资料量表,https://arxiv.org/html/2603.01741v1,0,1,0,1,0,2,0,0,0
+Isaac Humanoid,Isaac Gym,候选,GPU,并行人体仿真。与 MuJoCo 评分分开,2.0,1.0,1.5,1.0,1.5,7.0,资料量表,https://github.com/isaac-sim/IsaacGymEnvs/blob/main/isaacgymenvs/tasks/humanoid.py,2,0,0,1,0,0,0,0,0
+Anymal,Isaac Gym,候选,GPU,四足行走与大规模采样,1.5,1.0,1.0,1.0,1.5,6.0,资料量表,https://arxiv.org/html/2603.01741v1,2,0,0,1,0,0,0,0,0
+ANYmal-C Rough,Isaac Lab,候选,GPU,粗糙地形训练与并行控制,2.0,1.0,1.5,1.5,1.5,7.5,补评,https://github.com/isaac-sim/IsaacLab/tree/v2.1.1/source/isaaclab_tasks/isaaclab_tasks/manager_based/locomotion/velocity/config/anymal_c,2,0,0,1,0,0,0,0,0
+Two-room GridWorld,多任务,候选,CPU,跨房间导航和知识共享,0.5,0.5,1.0,0.5,1.0,3.5,资料量表,https://proceedings.neurips.cc/paper_files/paper/2017/file/0abdc563a06105aee3c6136871c9f4d1-Paper.pdf,0,1,0,0,1,0,0,0,0
+3D Mazes,多任务,候选,CPU 或 GPU,多任务视觉导航,1.0,1.5,2.0,1.0,1.5,7.0,资料量表,https://proceedings.neurips.cc/paper_files/paper/2017/file/0abdc563a06105aee3c6136871c9f4d1-Paper.pdf,0,1,1,0,1,0,0,0,0
+3D Navigation & Memory,多任务,候选,CPU 或 GPU,视觉与长期记忆,1.0,1.5,2.0,1.5,2.0,8.0,资料量表,https://proceedings.neurips.cc/paper_files/paper/2017/file/0abdc563a06105aee3c6136871c9f4d1-Paper.pdf,0,1,1,0,1,0,0,0,0
+Laser-tag,多任务,候选,CPU 或 GPU,对抗和反应速度,1.0,2.0,2.0,1.5,2.0,8.5,资料量表,https://proceedings.neurips.cc/paper_files/paper/2017/file/0abdc563a06105aee3c6136871c9f4d1-Paper.pdf,0,0,1,0,0,0,0,0,0
+历史订单执行（EPPO）,历史回放,待扩展,依数据而定,按时间留出评估历史非平稳性,1.0,1.0,1.5,2.0,2.0,7.5,资料量表,https://arxiv.org/pdf/2205.09284,0,0,0,0,0,0,0,1,2
+Queue-SMDP（建议自定义）,事件驱动,待扩展,CPU,事件时钟及持续运营,1.0,1.0,1.0,2.0,2.0,7.0,资料量表,https://gymnasium.farama.org/api/env/,0,0,0,0,0,0,2,2,1
