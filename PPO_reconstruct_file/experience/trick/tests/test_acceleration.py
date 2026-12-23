@@ -20,7 +20,7 @@ class TrickAccelerationTest(unittest.TestCase):
     def run_updates(self, use_speed):
         cfg = deepcopy(PPO_COBFIG)
         # 缩短回合以反复触发截断，降低目标 KL 以确保触发调节。
-        cfg.update(id='Pendulum-v1', seed=0, use_gpu=False, num_envs=1, use_speed=use_speed,
+        cfg.update(id='Pendulum-v1', seed=0, device_mode='cpu', num_envs=1, use_speed=use_speed,
                    tricks=dict(BASE_SWITCHES, obs_rms=True, reward_rms=True,
                                adaptive_kl=dict(ADAPTIVE_KL, target=1e-12)))
         cfg['PPO'].update(horizon=32, mini_batch_size=16, K_epochs=2)
@@ -63,7 +63,7 @@ class TrickAccelerationTest(unittest.TestCase):
 
     def test_count_global_restored_across_speed_switch(self):
         cfg = deepcopy(PPO_COBFIG)
-        cfg.update(id='CartPole-v1', seed=1, use_gpu=False, use_speed=True, num_envs=1,
+        cfg.update(id='CartPole-v1', seed=1, device_mode='cpu', use_speed=True, num_envs=1,
                    tricks=dict(BASE_SWITCHES, count_beta=0.05, count_global=True))
         cfg['PPO']['horizon'] = 32
         with training_env(cfg) as wrapper, TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
@@ -81,7 +81,7 @@ class TrickAccelerationTest(unittest.TestCase):
 
     def test_seaquest_preserves_encoder_and_sampling(self):
         cfg = deepcopy(PPO_COBFIG)
-        cfg.update(id='ALE/Seaquest-v5', use_gpu=False, discrete=True, a_dim=18, use_speed=True,
+        cfg.update(id='ALE/Seaquest-v5', device_mode='cpu', discrete=True, a_dim=18, use_speed=True,
                    seaquest_frame_size=84, s_dim=4 * 84 * 84, tricks=dict(BASE_SWITCHES, cnn=True))
         agent = PPO(cfg)
         obs = torch.rand(1, cfg['s_dim'])

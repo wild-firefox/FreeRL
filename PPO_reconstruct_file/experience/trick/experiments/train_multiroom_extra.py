@@ -20,6 +20,8 @@ METHODS = variants_for(GRID) + FOLLOWUP
 
 
 def check_history():
+    from PPO2_utils import device_mode
+
     runs = json.loads((HERE / 'data/runs.json').read_text(encoding='utf-8'))['runs']
     for algo in METHODS:
         rows = [r for r in runs if r['env'] == 'grid' and r['algo'] == algo]
@@ -28,7 +30,8 @@ def check_history():
         for r in rows:
             path = HERE / r['path'] / 'config.json'
             cfg = json.loads(path.read_text(encoding='utf-8'))
-            expected = {k: PPO_COBFIG[k] for k in ('env_reproducible', 'normalize_obs', 'use_gpu',
+            cfg['device_mode'] = device_mode(cfg)
+            expected = {k: PPO_COBFIG[k] for k in ('device_mode',
                         'cpu_threads', 'iteration_eval', 'squash_gaussian_action')}
             expected.update(id=GRID, algo=algo, seed=r['seed'], num_iterations=ITERATIONS[GRID],
                             final_eval_seeds=list(PPO_COBFIG['final_eval_seeds']),

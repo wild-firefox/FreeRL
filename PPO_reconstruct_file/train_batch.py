@@ -1,4 +1,4 @@
-"""两个训练入口共用的进程调度。每个子进程只训练一个环境、算法和种子。"""
+"""各训练入口共用的进程调度。直接运行本文件可恢复单个普通 PPO 或 Trick PPO。"""
 
 import argparse
 from collections import deque
@@ -29,6 +29,8 @@ def add_ppo_arguments(parser):
 
 
 def add_speed_arguments(parser):
+    parser.add_argument('--device-mode', choices=('cpu', 'cuda', 'hybrid'), default=PPO_COBFIG['device_mode'],
+                        help='cpu 全程 CPU，cuda 全程 GPU 推理与更新，hybrid 用 CPU 采样评估和 GPU 更新')
     speed = parser.add_mutually_exclusive_group()
     speed.add_argument('--use-speed', dest='use_speed', action='store_true', help='启用 PPO 共享加速')
     speed.add_argument('--baseline', '--no-use-speed', dest='use_speed', action='store_false',
@@ -57,7 +59,7 @@ def apply_single_ppo_args(config, description):
         parser.error('迭代次数必须大于 0')
     if args.env != config['id']:
         config['log_dir'] = f'logs/{args.env}'
-    config.update(id=args.env, seed=args.seed, num_envs=args.num_envs, use_speed=args.use_speed,
+    config.update(id=args.env, seed=args.seed, num_envs=args.num_envs, use_speed=args.use_speed, device_mode=args.device_mode,
                   num_iterations=args.iterations or TRAIN_ITERATIONS[args.env])
 
 
@@ -89,6 +91,8 @@ def run_batch(train_one, agent_modules, budgets, seeds, workers, *, by_iteration
     """按环境、种子、算法排队，任一进程结束就补一组。返回该批是否全部成功。"""
     if workers < 1:
         raise ValueError("workers must be at least 1")
+    if PPO_COBFIG.get('checkpoint', {}).get('resume_path'):
+        raise ValueError('批量训练不能共用一个 resume_path，请先清空 config.py 的单模型恢复路径')
     project = Path(project_dir).resolve() if project_dir is not None else Path(__file__).resolve().parent
     # 指定完整批次目录时，由调用方组织实验层级。其他入口保留原来的名称和时间戳。
     if batch_dir is not None:
@@ -170,3 +174,47 @@ def run_batch(train_one, agent_modules, budgets, seeds, workers, *, by_iteration
             report(f"PPO results: {progress_dir / 'ppo_summary.csv'}")
         report(f"FINISHED completed={total - len(failures)}/{total} failed={failures}")
     return not failures
+
+
+def resume_single():
+    """按单个 run 的原始配置重建环境和算法，在该目录续写。"""
+    import json
+    import torch
+    from PPO2_utils import training_env
+    from experience.benchmark.benchmark_envs import make_env_from_config
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--resume', type=Path, required=True, help='原训练目录中的 model_latest.pth')
+    parser.add_argument('--iterations', type=int, help='累计目标迭代数，默认沿用原计划')
+    args = parser.parse_args()
+    path = args.resume.resolve(strict=True)
+    if path.name != 'model_latest.pth':
+        parser.error('单策略请提供 model_latest.pth，多策略实验请使用 multi_ppo/study.py')
+    cfg = json.loads(path.with_name('config.json').read_text(encoding='utf-8'))
+    if 'multi' in cfg:
+        parser.error('multi_ppo 的 A 组也请用 study.py 恢复，以更新整组结果')
+    if not cfg.get('checkpoint', {}).get('enabled') or 'continuation_train_seed' in cfg:
+        parser.error('该目录没有启用通用断点。旧版 Seaquest 专项实验请用 train_seaquest_10m.py 恢复')
+    if args.iterations is not None:
+        if cfg['num_iterations'] is None or args.iterations < 1:
+            parser.error('--iterations 只用于按迭代训练的正整数预算')
+        cfg['num_iterations'] = args.iterations
+    cfg['checkpoint']['resume_path'] = str(path)
+    module = 'experience.trick.PPO2' if 'tricks' in cfg else 'PPO2'
+    if 'TCN' in cfg:
+        module = 'experience.tcn_ppo.PPO2'
+    agent_class = resolve_agent_class(module)
+    torch.set_num_threads(cfg['cpu_threads'])
+    if torch.get_num_interop_threads() != 1:
+        torch.set_num_interop_threads(1)
+    with training_env(cfg, make_env_from_config) as training:
+        agent = agent_class(cfg)
+        agent.train(training, num_episodes=cfg['num_episodes'], num_iterations=cfg['num_iterations'],
+                    make_eval_env=make_env_from_config)
+        if cfg['id'] == 'MiniGrid-DistShift1-v0' and path.with_name('ppo_metrics.json').exists():
+            from experience.benchmark.train_benchmark import report_distshift_transfer
+            report_distshift_transfer(agent)
+
+
+if __name__ == '__main__':
+    resume_single()

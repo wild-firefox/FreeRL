@@ -58,7 +58,7 @@ def write_run_report(run_dir, agent_class, *, make_eval_env=None):
         np.random.set_state(numpy_state)
     row = dict(environment=cfg['id'], algorithm=cfg['algo'], training_seed=cfg['seed'],
                iterations=budget, steps_per_update=cfg['PPO']['horizon'],
-               minutes=training_minutes(points, root),
+               minutes=(final['elapsed_seconds']/60 if 'elapsed_seconds' in final else training_minutes(points, root)),
                last_update_return=curve[-1],
                last_50_mean=float(np.mean(curve[-WINDOW:])) if budget >= WINDOW else None,
                fixed_seed_mean=float(np.mean(eval_returns)), eval_seeds=cfg['final_eval_seeds'],

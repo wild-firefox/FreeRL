@@ -29,6 +29,8 @@ from experience.trick.experiments.log_paths import LOGS, new_batch_dir
 
 def old_run(env, algo, seed):
     """只认首轮消融和 84 像素批次，不能混入 42 像素或较短的旧训练。"""
+    from PPO2_utils import device_mode
+
     if env == SEA:
         root = HERE.parent / 'benchmark' / 'logs' / 'batch_P4_Seaquest_84_20261211-134940-224125'
         recorded = 'PPO'
@@ -37,8 +39,9 @@ def old_run(env, algo, seed):
         recorded = algo
     file, = (root / env / f'seed_{seed}' / recorded).glob('*/config.json')
     old = json.loads(file.read_text(encoding='utf-8'))
-    keys = ('PPO', 'env_reproducible', 'normalize_obs', 'squash_gaussian_action',
-            'cpu_threads', 'use_gpu', 'iteration_eval')
+    old['device_mode'] = device_mode(old)
+    keys = ('PPO', 'squash_gaussian_action',
+            'cpu_threads', 'device_mode', 'iteration_eval')
     if (any(old[k] != PPO_COBFIG[k] for k in keys)
             or old['final_eval_seeds'] != list(PPO_COBFIG['final_eval_seeds'])
             or (old['id'], old['seed'], old['algo'], old['num_iterations']) != (env, seed, recorded, BUDGET[env])

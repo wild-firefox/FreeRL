@@ -1,0 +1,922 @@
+<!doctype html>
+<!-- 由 experience/build_reports.py 根据 README 和 CSV 生成。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BipedalWalker-v3 的 PPO 消融实验 · FreeRL</title>
+<style>
+:root{--ink:#102e3f;--teal:#007365;--line:#d9e5e8;--muted:#4e6878;--amber:#ae4726}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f8f8;color:var(--ink);font:16px/1.75 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--teal);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:3px solid #168ac6;outline-offset:3px}
+nav,main,footer{width:min(1180px,92%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+nav,.logo,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+nav{min-height:70px;font-size:15px;font-weight:600}
+nav a,aside a{color:var(--ink)}
+.logo{font-size:24px;gap:9px;margin-right:auto;letter-spacing:-.7px}
+h1,h2,h3,h4,p{margin:0}
+h1,h2,h3{line-height:1.4}
+h1{font-size:clamp(26px,3vw,39px);letter-spacing:-.04em;margin:8px 0 12px;text-wrap:balance}
+h2{font-size:24px}h3{font-size:20px;margin:28px 0 12px}
+.hero{display:grid;grid-template-columns:1fr auto;gap:6%;align-items:center;padding:32px 4%;background:#102e3f;color:white;border-radius:20px;margin:28px 0 20px}
+.kicker{font-size:13px;letter-spacing:2px;color:#57dfbf;font-weight:700}
+.hero p{font-size:15px;color:#dae8ed;max-width:48em}
+.hero code{color:white;background:#295465}
+.hero p strong{color:white}
+.stat{padding:0 28px 0 48px;border-left:1px solid #466374;color:#d2e5eb;font-size:14px}
+.stat b{display:block;color:#57dfbf;font-size:32px;letter-spacing:-.03em}
+.panel,article section{background:white;border:1px solid var(--line);border-radius:16px;padding:26px 3%;margin-bottom:18px}
+.row{flex-wrap:wrap}
+.row a,small,.muted,.controls,footer{font-size:14px}
+small,.muted,.controls,footer{color:var(--muted)}
+.controls{display:flex;gap:18px;align-items:end;margin:16px 0;flex-wrap:wrap}
+select,button{display:block;background:white;font:600 15px "Segoe UI","Microsoft YaHei",sans-serif;border:1px solid #bdcfd6;border-radius:8px;height:42px;padding:0 12px;color:var(--ink);cursor:pointer;margin-top:4px}
+select{min-width:152px;padding-right:24px}
+button{color:var(--teal)}
+select:hover,button:hover{border-color:var(--teal)}
+#verdict{padding:11px 16px;border-radius:8px;background:#eaf8f4;color:#06594e;margin:14px 0;font-weight:600}
+#chart{font-size:15px;display:grid;gap:8px}
+.track{height:16px;display:flex;background:#eef3f5;overflow:hidden;border-radius:4px;position:relative}
+.track i{display:block;background:#2775ae}
+.track i+ i{background:#00957e}
+.bar{display:grid;grid-template-columns:80px 1fr 114px;gap:14px;align-items:center}
+.bar strong,.pair strong,.pair span:not(:first-child){text-align:right}
+.pair{display:grid;grid-template-columns:62px 100px 100px 1fr 95px;gap:14px;align-items:center}
+.axis{text-align:center;white-space:nowrap}
+.pair .track:after{content:"";position:absolute;left:50%;width:1px;background:#6e8794;inset-block:0}
+.pair .track i{position:absolute;height:100%;background:#00957e}
+.pair .down i{background:#d37949}
+.down{color:var(--amber)}.up{color:var(--teal)}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.tags span{padding:3px 10px;background:#eff4f7;border-radius:6px;font-size:14px}
+.report{display:grid;grid-template-columns:200px minmax(0,1fr);gap:26px;margin:26px 0}
+aside{align-self:start;position:sticky;top:20px;font-size:15px}
+aside a{display:block;padding:6px 10px;border-radius:6px}
+aside a:hover{background:#def0eb;text-decoration:none}
+aside b{display:block;font-size:13px;color:var(--muted);letter-spacing:2px;padding:0 10px 8px}
+article section{padding:30px 4%;scroll-margin:16px;overflow-wrap:anywhere}
+article h2{border-bottom:1px solid var(--line);padding-bottom:14px}
+article p,article li{margin:14px 0}
+article ul,article ol{padding-left:1.4em}
+article a:not(.plot){border-bottom:1px solid #a8d4cf}
+article a[id]{display:block;scroll-margin:18px;border:0!important}
+.plot{cursor:zoom-in}
+img{display:block;width:100%;height:auto}
+code,pre{font:.93em/1.65 Consolas,"Microsoft YaHei",monospace}
+code{color:#006659;background:#eaf5f3;padding:2px 4px;border-radius:4px}
+pre{overflow:auto;padding:16px 18px;background:#163444;color:#f0f7f9;border-radius:10px}
+pre code{background:none;color:inherit;font-size:inherit;padding:0}
+.scroll{overflow:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.65}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #e4ecee;vertical-align:top;min-width:76px}
+th{background:#eaf3f4;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr:nth-child(even){background:#f8fbfb}
+tr:hover td{background:#edf8f5}
+td:first-child{font-weight:600;min-width:106px}
+td code{overflow-wrap:normal}
+footer{border-top:1px solid var(--line);padding:22px 0 40px}
+@media(max-width:940px){
+ .report{display:block;margin-top:16px}
+ aside{position:static;display:flex;flex-wrap:wrap;margin-bottom:14px}
+ aside b{display:none}
+ .stat{padding:0 0 0 20px}
+ .stat b{font-size:25px}
+ .controls{gap:12px}
+}
+@media(max-width:680px){
+ body{font-size:15px}
+ nav{font-size:14px;min-height:58px}
+ nav a:nth-child(2){display:none}
+ .logo{font-size:21px}
+ .hero{display:block;margin:14px 0;padding:20px 18px;border-radius:14px}
+ .hero p{font-size:14px}
+ .stat{padding:12px 0 0;border:none}
+ .stat b{display:inline-block;margin-right:10px;font-size:21px}
+ .stat{font-size:13px}
+ .axis{font-size:0}.axis:after{content:"−  0  +";font-size:12px}
+ h2{font-size:21px}h3{font-size:18px}
+ .panel,article section{padding:18px 14px}
+ .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ select{width:100%;min-width:0;font-size:14px;padding:0 4px}
+ .wide{grid-column:1/-1}
+ .row{gap:6px}
+ .bar{grid-template-columns:46px 1fr 84px;gap:5px}
+ .pair{grid-template-columns:34px 55px 55px 1fr 57px;gap:4px}
+ #chart,.muted,small,aside,.tags span{font-size:12px}
+ #verdict{font-size:14px;padding:10px}
+ aside a{padding:5px}
+ article table{min-width:580px}
+}
+@media(max-width:365px){.pair{grid-template-columns:30px 49px 49px 1fr 50px;gap:2px}#chart{font-size:11px}}
+</style>
+</head>
+<body id="top">
+<header><nav aria-label="主导航">
+<a class="logo" href="../../../index.html"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#47c8ac"/><path d="M6 22 L13 13 L18 17 L26 7 M6 26 H26" stroke="#102f36" stroke-width="2.5" fill="none"/><circle cx="26" cy="7" r="2.5" fill="#102f36"/></svg>FreeRL</a>
+<a href="README.md">README ↗</a><a href="../../../index.html#experiments">← 实验目录</a>
+</nav></header>
+<main>
+<div class="hero">
+<div>
+<div class="kicker">训练与评估　 /　 12 组配对消融</div>
+<h1><span style="white-space:nowrap">BipedalWalker-v3</span> 的 PPO 消融实验</h1><p>固定训练步数，改变学习率、熵系数、动作变换和轨迹分段。12 种设置各训练 5 个种子，用相同的 30 个地形比较最终策略。</p>
+</div>
+<div class="stat"><b>288.23 ± 7.39</b>P4 固定地形回报</div>
+</div>
+<section class="panel" id="explore" hidden>
+<div class="row"><h2>同种子配对比较</h2><a download href="scores.csv">↓ 下载数据 CSV</a></div>
+<div class="controls">
+
+
+<label>对照组<select id="base"></select></label>
+<label>实验组<select id="trial"></select></label>
+<label>评估读数<select id="metric"><option value="fixed30">固定 30 个地形</option><option value="last50">末 50 次均值</option><option value="last">末次单回合</option></select></label>
+<button id="swap" type="button">交换两组 ⇄</button>
+
+</div>
+<div id="tags" class="tags"></div>
+<div id="chart"></div>
+<p id="verdict" aria-live="polite"></p>
+<div class="muted" id="note"></div>
+</section>
+<div class="report">
+<aside aria-label="文章目录"><b>阅读目录</b><a href="#part-1">1. 哪些改动值得保留？</a>
+<a href="#part-2">2. 同一模型的三种回报读数</a>
+<a href="#part-3">3. 2,000 次更新的学习曲线</a>
+<a href="#part-4">4. 共有参数</a>
+<a href="#part-5">5. 六个变化参数与控制变量</a>
+<a href="#part-6">6. 参数来源与实现差异</a>
+<a href="#part-7">7. 数据来源与重画</a></aside>
+<article><section id="part-1"><h2>1. 哪些改动值得保留？</h2>
+<p>12 种配置，每种用训练种子 0、1、2、3、4 从头训练。每个模型完成 2,000 次 PPO 更新，共 4,096,000 个训练环境步。在相同 30 个地形上复评，P4 的五种子平均回报为 <strong>288.23 ± 7.39</strong>，P4 加 0.001 熵奖励为 <strong>257.08 ± 12.44</strong>。图中的误差均按训练种子计算。</p>
+<p>这里的 <strong>P4</strong> 用线性输出作为高斯均值，采样后才做 tanh，学习率固定为 0.0003，熵系数为 0。单环境每次采 2,048 步，回合结束或采满一批时停止 GAE 递推。A～F 检验学习率与熵系数，B、P2、P3、P4 交叉检验两处动作变换，V2、V3 检验轨迹分段和环境数。<a href="#settings">查看全部配置</a></p>
+<p>下表用同一训练种子配对。回报差为右侧方案减去左侧方案，胜、平、负均从右侧方案看。各模型先在同一批 30 个地形上求平均，再比较五个训练种子。网页用原始精度计算差值，表中数字四舍五入至两位小数。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>对照</th>
+<th>调整了什么</th>
+<th style="text-align: right;">平均回报差</th>
+<th style="text-align: right;">胜 / 平 / 负</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B → P4</td>
+<td>同时改高斯均值和执行动作</td>
+<td style="text-align: right;">+6.66</td>
+<td style="text-align: right;">2 / 0 / 3</td>
+</tr>
+<tr>
+<td>P2 → P4</td>
+<td>保留线性均值，执行时将 clip 换为 tanh</td>
+<td style="text-align: right;">+19.73</td>
+<td style="text-align: right;">5 / 0 / 0</td>
+</tr>
+<tr>
+<td>P4 → P4_entropy_0001</td>
+<td>熵系数从 0 调到 0.001</td>
+<td style="text-align: right;">−31.16</td>
+<td style="text-align: right;">0 / 0 / 5</td>
+</tr>
+<tr>
+<td>P4 → V2</td>
+<td>单环境每 256 步额外切一次 GAE</td>
+<td style="text-align: right;">−88.78</td>
+<td style="text-align: right;">1 / 0 / 4</td>
+</tr>
+<tr>
+<td>P4 → V3</td>
+<td>改为八个环境各采 256 步，并在段末切开 GAE</td>
+<td style="text-align: right;">−3.96</td>
+<td style="text-align: right;">3 / 0 / 2</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>选择 P4 的依据。</strong> 在这组训练预算下，P4 的固定地形均值最高，跨种子样本标准差也最小。与 P2 相比，五个种子都受益于执行动作时的 tanh。与 B 相比，P4 均值较高，但只赢了两个种子。V2 的 seed 1 得到 −107.45，拉低了整组均值。五个种子的结果支持优先尝试 P4，仍不足以断言它在新种子上总能胜出。</p>
+<p><strong>比较最终策略时，以<a href="#fixed-30">固定 30 个地形的复评</a>为主。</strong> 学习曲线用于观察训练趋势。以 P4 的 seed 2 为例，第 2,000 次更新后的单回合回报在本专题为 87.83，在<a href="../trick/index.html#sec09">主实验</a>为 302.29。换成相同的 30 个地形后，两次训练的平均回报都是 <strong>289.10</strong>。</p>
+<p><strong>为什么同一个训练种子的曲线会不同？</strong> 旧版专题用 <code>deepcopy</code> 创建评估环境。Gymnasium 1.1.1 的 Walker 在复制时只用构造参数重建环境，先前通过 <code>reset(seed=s)</code> 设置的随机数状态没有随之复制。因此两次在线评估可能遇到不同地形。现在专题与主实验都分别创建训练和评估环境，首次各调用一次 <code>reset(seed=s)</code>，之后各自用 <code>reset()</code> 推进。下图和表格保留原始训练记录，未重新训练。</p>
+<p>两批 P4 中分别训练的 seed 0、1、2，最终 Actor 和 Critic 参数逐项一致，90 个固定地形回报也逐项相同。主实验的 seed 3、4 直接复用本专题记录。两张表合计仍按五个训练种子统计。</p>
+<p><a class="plot" href="Walker_ablation_overview.png"><img alt="12 组的参数、5 个训练种子在 30 个地形上的复评及跨种子误差" src="Walker_ablation_overview.png" /></a></p></section>
+<section id="part-2"><h2>2. 同一模型的三种回报读数</h2>
+<p>同一次训练结束时可以查看三种读数，其中第一、三项使用第 2,000 次更新后的同一套权重，第二项汇总最后 50 次更新各自的策略表现。以 <strong>P4、训练种子 3</strong> 为例，三项读数如下。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>读数</th>
+<th>计算方式</th>
+<th style="text-align: right;">回报</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第 2,000 次更新当场评估</td>
+<td>第 2,000 次 <code>PPO_learn</code> 完成后，在评估环境执行 1 回合。取 TensorBoard 的 <code>Eval/Average Return</code> 在 step 2000 的原值</td>
+<td style="text-align: right;">291.73</td>
+</tr>
+<tr>
+<td>单种子学习曲线的末点</td>
+<td>这条训练记录第 1,951～2,000 次更新后各测得 1 个回报，取这 50 个数的均值</td>
+<td style="text-align: right;">286.48</td>
+</tr>
+<tr>
+<td>总览图中的 seed 3 点</td>
+<td>加载第 2,000 次更新后保存的 <code>model_final.pth</code>，在固定的 30 个评估种子上各测 1 回合，取均值</td>
+<td style="text-align: right;">288.25</td>
+</tr>
+</tbody>
+</table></div>
+<p>训练中每次评估调用 <code>reset()</code>，地形沿评估环境的随机数序列变化。固定地形复评显式传入 <strong><code>range(91000, 91030)</code>，即 91000、91001、…、91029（含首尾）</strong>。每个最终模型都用完全相同的 30 个种子。一个评估种子决定这个 Walker 回合的地形和初始随机扰动。训练种子 0～4 则分别对应五次独立训练。两种评估都使用确定性动作，取 Actor 的均值后应用该组的动作变换。</p>
+<p>下表给出所有组的<strong>第 2,000 次更新当场单回合原值</strong>。最后两列分别是五个当场回报的均值 ± 样本标准差，以及每个种子的平均训练分钟数。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>组别</th>
+<th style="text-align: right;">seed 0</th>
+<th style="text-align: right;">seed 1</th>
+<th style="text-align: right;">seed 2</th>
+<th style="text-align: right;">seed 3</th>
+<th style="text-align: right;">seed 4</th>
+<th style="text-align: right;">当场回报（均值 ± SD）</th>
+<th style="text-align: right;">分钟/种子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td style="text-align: right;">285.32</td>
+<td style="text-align: right;">-101.59</td>
+<td style="text-align: right;">279.80</td>
+<td style="text-align: right;">283.04</td>
+<td style="text-align: right;">282.29</td>
+<td style="text-align: right;">205.77 ± 171.83</td>
+<td style="text-align: right;">35.81</td>
+</tr>
+<tr>
+<td>E</td>
+<td style="text-align: right;">303.31</td>
+<td style="text-align: right;">47.57</td>
+<td style="text-align: right;">306.96</td>
+<td style="text-align: right;">302.00</td>
+<td style="text-align: right;">-93.10</td>
+<td style="text-align: right;">173.35 ± 185.81</td>
+<td style="text-align: right;">37.55</td>
+</tr>
+<tr>
+<td>B</td>
+<td style="text-align: right;">305.81</td>
+<td style="text-align: right;">300.06</td>
+<td style="text-align: right;">304.90</td>
+<td style="text-align: right;">312.32</td>
+<td style="text-align: right;">306.05</td>
+<td style="text-align: right;">305.83 ± 4.37</td>
+<td style="text-align: right;">39.03</td>
+</tr>
+<tr>
+<td>C</td>
+<td style="text-align: right;">281.55</td>
+<td style="text-align: right;">283.89</td>
+<td style="text-align: right;">279.21</td>
+<td style="text-align: right;">289.00</td>
+<td style="text-align: right;">8.74</td>
+<td style="text-align: right;">228.48 ± 122.89</td>
+<td style="text-align: right;">40.59</td>
+</tr>
+<tr>
+<td>F</td>
+<td style="text-align: right;">296.14</td>
+<td style="text-align: right;">293.83</td>
+<td style="text-align: right;">-75.72</td>
+<td style="text-align: right;">9.25</td>
+<td style="text-align: right;">290.56</td>
+<td style="text-align: right;">162.81 ± 181.48</td>
+<td style="text-align: right;">38.21</td>
+</tr>
+<tr>
+<td>D</td>
+<td style="text-align: right;">296.23</td>
+<td style="text-align: right;">-93.84</td>
+<td style="text-align: right;">285.50</td>
+<td style="text-align: right;">283.13</td>
+<td style="text-align: right;">296.67</td>
+<td style="text-align: right;">213.54 ± 171.94</td>
+<td style="text-align: right;">40.97</td>
+</tr>
+<tr>
+<td>P2</td>
+<td style="text-align: right;">279.02</td>
+<td style="text-align: right;">289.96</td>
+<td style="text-align: right;">295.43</td>
+<td style="text-align: right;">289.17</td>
+<td style="text-align: right;">282.21</td>
+<td style="text-align: right;">287.16 ± 6.54</td>
+<td style="text-align: right;">39.84</td>
+</tr>
+<tr>
+<td>P3</td>
+<td style="text-align: right;">305.09</td>
+<td style="text-align: right;">297.42</td>
+<td style="text-align: right;">305.21</td>
+<td style="text-align: right;">312.78</td>
+<td style="text-align: right;">297.37</td>
+<td style="text-align: right;">303.57 ± 6.44</td>
+<td style="text-align: right;">43.38</td>
+</tr>
+<tr>
+<td>P4</td>
+<td style="text-align: right;">287.01</td>
+<td style="text-align: right;">292.40</td>
+<td style="text-align: right;">87.83</td>
+<td style="text-align: right;">291.73</td>
+<td style="text-align: right;">297.81</td>
+<td style="text-align: right;">251.36 ± 91.49</td>
+<td style="text-align: right;">38.31</td>
+</tr>
+<tr>
+<td>P4_entropy_0001</td>
+<td style="text-align: right;">285.26</td>
+<td style="text-align: right;">279.31</td>
+<td style="text-align: right;">281.86</td>
+<td style="text-align: right;">279.96</td>
+<td style="text-align: right;">282.33</td>
+<td style="text-align: right;">281.74 ± 2.33</td>
+<td style="text-align: right;">38.50</td>
+</tr>
+<tr>
+<td>V2</td>
+<td style="text-align: right;">300.35</td>
+<td style="text-align: right;">-133.33</td>
+<td style="text-align: right;">41.81</td>
+<td style="text-align: right;">276.47</td>
+<td style="text-align: right;">281.80</td>
+<td style="text-align: right;">153.42 ± 192.29</td>
+<td style="text-align: right;">38.38</td>
+</tr>
+<tr>
+<td>V3</td>
+<td style="text-align: right;">301.78</td>
+<td style="text-align: right;">297.02</td>
+<td style="text-align: right;">293.49</td>
+<td style="text-align: right;">297.49</td>
+<td style="text-align: right;">293.82</td>
+<td style="text-align: right;">296.72 ± 3.36</td>
+<td style="text-align: right;">37.78</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>第 1,951～2,000 次更新的滑动均值（学习曲线末点）。</strong> 每个 seed 列先对该次训练最后 50 次更新后的单回合回报取平均。最后一列对五个种子的这五个均值取平均及样本标准差（<code>ddof=1</code>），对应学习曲线在 x=2,000 的实线与误差带。例如 P4、seed 2 的末次单回合为 87.83，最近 50 次均值为 292.72。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>组别</th>
+<th style="text-align: right;">seed 0</th>
+<th style="text-align: right;">seed 1</th>
+<th style="text-align: right;">seed 2</th>
+<th style="text-align: right;">seed 3</th>
+<th style="text-align: right;">seed 4</th>
+<th style="text-align: right;">末点回报（五种子均值 ± SD）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td style="text-align: right;">284.53</td>
+<td style="text-align: right;">84.12</td>
+<td style="text-align: right;">258.03</td>
+<td style="text-align: right;">271.79</td>
+<td style="text-align: right;">266.90</td>
+<td style="text-align: right;">233.07 ± 83.82</td>
+</tr>
+<tr>
+<td>E</td>
+<td style="text-align: right;">304.17</td>
+<td style="text-align: right;">286.48</td>
+<td style="text-align: right;">306.53</td>
+<td style="text-align: right;">262.97</td>
+<td style="text-align: right;">255.66</td>
+<td style="text-align: right;">283.16 ± 23.25</td>
+</tr>
+<tr>
+<td>B</td>
+<td style="text-align: right;">301.87</td>
+<td style="text-align: right;">258.66</td>
+<td style="text-align: right;">285.23</td>
+<td style="text-align: right;">294.74</td>
+<td style="text-align: right;">301.92</td>
+<td style="text-align: right;">288.48 ± 18.02</td>
+</tr>
+<tr>
+<td>C</td>
+<td style="text-align: right;">274.85</td>
+<td style="text-align: right;">201.84</td>
+<td style="text-align: right;">88.51</td>
+<td style="text-align: right;">286.89</td>
+<td style="text-align: right;">264.28</td>
+<td style="text-align: right;">223.27 ± 82.17</td>
+</tr>
+<tr>
+<td>F</td>
+<td style="text-align: right;">294.20</td>
+<td style="text-align: right;">287.93</td>
+<td style="text-align: right;">149.30</td>
+<td style="text-align: right;">234.00</td>
+<td style="text-align: right;">287.68</td>
+<td style="text-align: right;">250.62 ± 61.66</td>
+</tr>
+<tr>
+<td>D</td>
+<td style="text-align: right;">261.98</td>
+<td style="text-align: right;">204.43</td>
+<td style="text-align: right;">185.70</td>
+<td style="text-align: right;">192.76</td>
+<td style="text-align: right;">296.43</td>
+<td style="text-align: right;">228.26 ± 48.54</td>
+</tr>
+<tr>
+<td>P2</td>
+<td style="text-align: right;">270.18</td>
+<td style="text-align: right;">287.83</td>
+<td style="text-align: right;">258.06</td>
+<td style="text-align: right;">272.51</td>
+<td style="text-align: right;">264.91</td>
+<td style="text-align: right;">270.70 ± 11.07</td>
+</tr>
+<tr>
+<td>P3</td>
+<td style="text-align: right;">288.73</td>
+<td style="text-align: right;">298.14</td>
+<td style="text-align: right;">224.08</td>
+<td style="text-align: right;">311.74</td>
+<td style="text-align: right;">296.42</td>
+<td style="text-align: right;">283.82 ± 34.41</td>
+</tr>
+<tr>
+<td>P4</td>
+<td style="text-align: right;">270.47</td>
+<td style="text-align: right;">279.77</td>
+<td style="text-align: right;">292.72</td>
+<td style="text-align: right;">286.48</td>
+<td style="text-align: right;">291.30</td>
+<td style="text-align: right;">284.15 ± 9.17</td>
+</tr>
+<tr>
+<td>P4_entropy_0001</td>
+<td style="text-align: right;">255.18</td>
+<td style="text-align: right;">244.27</td>
+<td style="text-align: right;">265.27</td>
+<td style="text-align: right;">280.64</td>
+<td style="text-align: right;">270.87</td>
+<td style="text-align: right;">263.25 ± 14.06</td>
+</tr>
+<tr>
+<td>V2</td>
+<td style="text-align: right;">295.22</td>
+<td style="text-align: right;">152.85</td>
+<td style="text-align: right;">273.90</td>
+<td style="text-align: right;">275.38</td>
+<td style="text-align: right;">276.25</td>
+<td style="text-align: right;">254.72 ± 57.61</td>
+</tr>
+<tr>
+<td>V3</td>
+<td style="text-align: right;">237.07</td>
+<td style="text-align: right;">244.77</td>
+<td style="text-align: right;">275.52</td>
+<td style="text-align: right;">297.15</td>
+<td style="text-align: right;">296.20</td>
+<td style="text-align: right;">270.14 ± 28.18</td>
+</tr>
+</tbody>
+</table></div>
+<p><a id="fixed-30"></a></p>
+<p>下表给出<strong>同一批最终模型的固定 30 地形复评</strong>，每个种子列对应总览图中的一个彩色点。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>组别</th>
+<th style="text-align: right;">seed 0</th>
+<th style="text-align: right;">seed 1</th>
+<th style="text-align: right;">seed 2</th>
+<th style="text-align: right;">seed 3</th>
+<th style="text-align: right;">seed 4</th>
+<th style="text-align: right;">五种子均值 ± SD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td style="text-align: right;">274.37</td>
+<td style="text-align: right;">-47.61</td>
+<td style="text-align: right;">272.49</td>
+<td style="text-align: right;">283.55</td>
+<td style="text-align: right;">274.10</td>
+<td style="text-align: right;">211.38 ± 144.84</td>
+</tr>
+<tr>
+<td>E</td>
+<td style="text-align: right;">292.86</td>
+<td style="text-align: right;">265.18</td>
+<td style="text-align: right;">306.03</td>
+<td style="text-align: right;">283.43</td>
+<td style="text-align: right;">275.97</td>
+<td style="text-align: right;">284.70 ± 15.65</td>
+</tr>
+<tr>
+<td>B</td>
+<td style="text-align: right;">277.47</td>
+<td style="text-align: right;">293.91</td>
+<td style="text-align: right;">263.81</td>
+<td style="text-align: right;">266.66</td>
+<td style="text-align: right;">306.01</td>
+<td style="text-align: right;">281.57 ± 18.05</td>
+</tr>
+<tr>
+<td>C</td>
+<td style="text-align: right;">282.91</td>
+<td style="text-align: right;">224.15</td>
+<td style="text-align: right;">54.07</td>
+<td style="text-align: right;">284.30</td>
+<td style="text-align: right;">273.47</td>
+<td style="text-align: right;">223.78 ± 98.02</td>
+</tr>
+<tr>
+<td>F</td>
+<td style="text-align: right;">294.87</td>
+<td style="text-align: right;">295.22</td>
+<td style="text-align: right;">263.10</td>
+<td style="text-align: right;">216.92</td>
+<td style="text-align: right;">290.90</td>
+<td style="text-align: right;">272.20 ± 33.66</td>
+</tr>
+<tr>
+<td>D</td>
+<td style="text-align: right;">281.24</td>
+<td style="text-align: right;">-81.44</td>
+<td style="text-align: right;">250.78</td>
+<td style="text-align: right;">283.69</td>
+<td style="text-align: right;">288.37</td>
+<td style="text-align: right;">204.53 ± 160.54</td>
+</tr>
+<tr>
+<td>P2</td>
+<td style="text-align: right;">271.57</td>
+<td style="text-align: right;">288.46</td>
+<td style="text-align: right;">241.12</td>
+<td style="text-align: right;">277.62</td>
+<td style="text-align: right;">263.77</td>
+<td style="text-align: right;">268.51 ± 17.77</td>
+</tr>
+<tr>
+<td>P3</td>
+<td style="text-align: right;">258.01</td>
+<td style="text-align: right;">287.65</td>
+<td style="text-align: right;">255.02</td>
+<td style="text-align: right;">312.81</td>
+<td style="text-align: right;">287.68</td>
+<td style="text-align: right;">280.23 ± 23.98</td>
+</tr>
+<tr>
+<td>P4</td>
+<td style="text-align: right;">275.92</td>
+<td style="text-align: right;">293.33</td>
+<td style="text-align: right;">289.10</td>
+<td style="text-align: right;">288.25</td>
+<td style="text-align: right;">294.57</td>
+<td style="text-align: right;">288.23 ± 7.39</td>
+</tr>
+<tr>
+<td>P4_entropy_0001</td>
+<td style="text-align: right;">244.59</td>
+<td style="text-align: right;">244.23</td>
+<td style="text-align: right;">272.85</td>
+<td style="text-align: right;">260.60</td>
+<td style="text-align: right;">263.12</td>
+<td style="text-align: right;">257.08 ± 12.44</td>
+</tr>
+<tr>
+<td>V2</td>
+<td style="text-align: right;">293.76</td>
+<td style="text-align: right;">-107.45</td>
+<td style="text-align: right;">257.85</td>
+<td style="text-align: right;">270.83</td>
+<td style="text-align: right;">282.27</td>
+<td style="text-align: right;">199.45 ± 172.08</td>
+</tr>
+<tr>
+<td>V3</td>
+<td style="text-align: right;">278.53</td>
+<td style="text-align: right;">269.52</td>
+<td style="text-align: right;">293.53</td>
+<td style="text-align: right;">285.01</td>
+<td style="text-align: right;">294.78</td>
+<td style="text-align: right;">284.27 ± 10.58</td>
+</tr>
+</tbody>
+</table></div>
+<p><a id="curves"></a></p></section>
+<section id="part-3"><h2>3. 2,000 次更新的学习曲线</h2>
+<p><a class="plot" href="Walker_ablation_learning_curves.png"><img alt="12 组学习曲线、种子间误差、各组平均训练分钟数，以及滑动平均示例" src="Walker_ablation_learning_curves.png" /></a></p>
+<p>五个对照面板共用坐标范围，P4 等基准组在相关面板重复展示。右下角放大 P4、seed 3 的最后 100 次更新，灰线显示逐次原值，蓝线显示滑动平均，阴影标出第 2,000 个点的窗口。</p>
+<ol>
+<li>对每个训练种子，读取第 1～2,000 次更新后的单回合回报。step 0 是尚未更新时的基线，单独保留在日志里。</li>
+<li>对每个种子分别做靠右对齐的 50 次滑动平均。横坐标 50 取第 1～50 次。51 取第 2～51 次。2,000 取第 1,951～2,000 次。每条曲线有 1,951 个完整窗口。</li>
+<li>在同一更新次数上，对五个种子的滑动均值求平均得到实线，阴影为该实线加减一个跨种子样本标准差（<code>ddof=1</code>）。总览图中的横向误差线则来自五个最终模型的固定地形复评。</li>
+<li>每个运行的时长用 TensorBoard 中 step 2000 与 step 0 的评估记录时间戳之差除以 60，再对五个种子取平均。它包含期间的采样、更新和逐次评估。计时到末次在线评估为止。两进程并行时，各自记录本运行的经过时间，图例单位为分钟/种子。</li>
+</ol></section>
+<section id="part-4"><h2>4. 共有参数</h2>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>全部 12 组的取值及含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>环境与设备</td>
+<td>普通版 <code>BipedalWalker-v3</code>，24 维观测，4 维连续动作，动作各维在 [−1,1]。CPU，每个训练进程 1 个 PyTorch 计算线程。<code>normalize_obs=False</code>，使用环境给出的观测。</td>
+</tr>
+<tr>
+<td>训练预算</td>
+<td>2,000 次更新，每次所有环境合计 <code>horizon=2048</code> 步。V3 把同样的 2,048 步分到八个环境。</td>
+</tr>
+<tr>
+<td>Actor 与 Critic</td>
+<td>各两层、每层 128 单元、ReLU。dropout 为 0，关闭 LayerNorm。四个动作维度各有一个全局可学习的 <code>log_std</code>，初值 0（std=1），前向限制在 [−10, 2]。</td>
+</tr>
+<tr>
+<td>优化器</td>
+<td>Adam，Actor/Critic 初始学习率均为 0.0003，β=(0.9, 0.999)，两者分别做梯度范数裁剪，上限 0.5。</td>
+</tr>
+<tr>
+<td>PPO 更新</td>
+<td>比率裁剪 <code>clip_epsilon=0.2</code>，<code>K_epochs=6</code>，<code>mini_batch_size=256</code>。每个 epoch 打乱这一批的样本，2,048 / 256 × 6 = 48 个小批更新。使用普通 PPO 目标。</td>
+</tr>
+<tr>
+<td>价值与优势</td>
+<td>折扣 γ=0.99，GAE λ=0.95，优势标准化开启，Critic 用均方误差，<code>value_loss_coef=1</code>。</td>
+</tr>
+<tr>
+<td>评估频率</td>
+<td>按迭代预算运行，实际生效的是 <code>iteration_eval.interval=1</code>，每次更新后评估 1 回合。<code>PPO.eval_interval=5</code> 对应按回合训练入口。</td>
+</tr>
+<tr>
+<td>训练与复评种子</td>
+<td>每组训练 seed 0～4。最终模型各复评 30 回合（91000～91029）。总览和学习曲线均以相同五个训练种子配对。</td>
+</tr>
+</tbody>
+</table></div>
+<p><a id="settings"></a></p></section>
+<section id="part-5"><h2>5. 六个变化参数与控制变量</h2>
+<p>图中“环境 × 步数”的第二个数由总预算 2,048 除以环境数得到。下表的“无”对应配置值 <code>None</code>。</p>
+<p>图中浅色底标出相对指定对照组改变的参数。E 对 A、B 对 E、C 对 A、F 对 C、D 对 F。P2 和 P3 各对 B、P4 对 P2。P4 加熵和 V2 各对 P4、V3 对 V2。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>组别</th>
+<th>学习率衰减</th>
+<th style="text-align: right;">ent_weight</th>
+<th>高斯均值 tanh_mean</th>
+<th>采样后动作 tanh_action</th>
+<th>环境数 × 每环境步数</th>
+<th>gae_segment_steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>关</td>
+<td style="text-align: right;">0.01</td>
+<td>tanh</td>
+<td>clip</td>
+<td>1 × 2048</td>
+<td>无</td>
+</tr>
+<tr>
+<td>E</td>
+<td>关</td>
+<td style="text-align: right;">0.001</td>
+<td>tanh</td>
+<td>clip</td>
+<td>1 × 2048</td>
+<td>无</td>
+</tr>
+<tr>
+<td>B</td>
+<td>关</td>
+<td style="text-align: right;">0</td>
+<td>tanh</td>
+<td>clip</td>
+<td>1 × 2048</td>
+<td>无</td>
+</tr>
+<tr>
+<td>C</td>
+<td>开</td>
+<td style="text-align: right;">0.01</td>
+<td>tanh</td>
+<td>clip</td>
+<td>1 × 2048</td>
+<td>无</td>
+</tr>
+<tr>
+<td>F</td>
+<td>开</td>
+<td style="text-align: right;">0.001</td>
+<td>tanh</td>
+<td>clip</td>
+<td>1 × 2048</td>
+<td>无</td>
+</tr>
+<tr>
+<td>D</td>
+<td>开</td>
+<td style="text-align: right;">0</td>
+<td>tanh</td>
+<td>clip</td>
+<td>1 × 2048</td>
+<td>无</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>关</td>
+<td style="text-align: right;">0</td>
+<td>线性</td>
+<td>clip</td>
+<td>1 × 2048</td>
+<td>无</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>关</td>
+<td style="text-align: right;">0</td>
+<td>tanh</td>
+<td>tanh</td>
+<td>1 × 2048</td>
+<td>无</td>
+</tr>
+<tr>
+<td>P4</td>
+<td>关</td>
+<td style="text-align: right;">0</td>
+<td>线性</td>
+<td>tanh</td>
+<td>1 × 2048</td>
+<td>无</td>
+</tr>
+<tr>
+<td>P4_entropy_0001</td>
+<td>关</td>
+<td style="text-align: right;">0.001</td>
+<td>线性</td>
+<td>tanh</td>
+<td>1 × 2048</td>
+<td>无</td>
+</tr>
+<tr>
+<td>V2</td>
+<td>关</td>
+<td style="text-align: right;">0</td>
+<td>线性</td>
+<td>tanh</td>
+<td>1 × 2048</td>
+<td>256</td>
+</tr>
+<tr>
+<td>V3</td>
+<td>关</td>
+<td style="text-align: right;">0</td>
+<td>线性</td>
+<td>tanh</td>
+<td>8 × 256</td>
+<td>256</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>学习率。</strong> 固定组全程为 0.0003。衰减组按本批采样前已完成的训练环境步数计算，Actor/Critic 同步。以 B=262,144 步为单位，前 1B 保持初值，1B～1.9B 线性降到 0.00003，保持到 9B。9B～12B 线性降到 0.000003，保持到 16B。本次 4,096,000 步在 16B=4,194,304 步之前结束。比较 A/C、E/F、B/D 分别固定同一熵系数。</li>
+<li><strong>熵系数。</strong> 在 PPO 代理目标上加 <code>ent_weight × H</code>。H 取原始四维独立高斯的熵，各维求和后对小批取平均。A/E/B 固定学习率比较三个系数。C/F/D 在衰减学习率下重复比较。P4 与 P4_entropy_0001 只差熵系数。</li>
+<li><strong>两处动作变换。</strong> 假设网络输出 z，<code>tanh_mean</code> 决定均值 μ 为 tanh(z) 或 z。训练时先采样 u～Normal(μ,σ)，<code>tanh_action</code> 决定执行 tanh(u) 或 clip(u,−1,1)，更新时保存并使用原始 u。确定性评估用 μ 代替 u。B/P2 或 P3/P4 只改均值，B/P3 或 P2/P4 只改执行变换。B/P4 同时改了两处。</li>
+<li><strong>环境数与 GAE 切段。</strong> P4 用单环境采 2,048 步，按回合及采样批次边界处理 GAE。V2 在相同单环境轨迹上每 256 步额外切一次 GAE，非终止段末用末状态估值 bootstrap，环境继续走。V3 的八个环境各贡献一段 256 步。P4/V2 检验额外切段，V2/V3 在相同总步数和段长下检验由一个或八个环境提供轨迹的影响。</li>
+</ul></section>
+<section id="part-6"><h2>6. 参数来源与实现差异</h2>
+<p>下表将各组设置与公开实现对照。实验实际使用的代码见 <a href="PPO2_walker.py">Walker PPO</a> 和 <a href="train_walker_ablation.py">训练入口</a>。文中的 <code>gym_benchmark</code> 指设计消融时参考的 Walker 对照实验。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>图中的设置</th>
+<th>实验来源与对应实现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>均值与执行动作：A～F、P2、P3、P4</strong></td>
+<td><strong>A～F</strong> 沿用 FreeRL 原 PPO：高斯均值取 tanh(z)，抽样后 clip 到动作范围。<strong>P2</strong> 改用线性均值并保留 clip，与 SB3 普通连续 PPO 的两步处理对应。<strong>P4</strong> 用线性输出作为高斯均值，保存原始样本 u 和它的 log_prob，送入环境时才取 tanh(u)。ElegantRL 上游的 <code>ActorPPO.get_action</code> 与 <code>convert_action_for_env</code> 有相同的这两步。<strong>P3</strong> 是本实验的交叉组合，保留 FreeRL 的 tanh 均值，只替换执行动作的变换。P4 加熵、V2、V3 都沿用 P4 的动作处理。<a href="PPO2_walker.py">Walker 动作实现</a> · <a href="https://stable-baselines3.readthedocs.io/en/v2.4.1/_modules/stable_baselines3/common/distributions.html#DiagGaussianDistribution.proba_distribution_net">SB3 均值输出层</a> · <a href="https://stable-baselines3.readthedocs.io/en/v2.4.1/_modules/stable_baselines3/common/on_policy_algorithm.html#OnPolicyAlgorithm.collect_rollouts">SB3 采样与 clip</a> · <a href="https://github.com/AI4Finance-Foundation/ElegantRL/blob/master/elegantrl/agents/AgentPPO.py">ElegantRL 的 ActorPPO</a></td>
+</tr>
+<tr>
+<td><strong>GAE：回合、整批与额外切段</strong></td>
+<td>P4 等单环境未额外切段的组沿用 FreeRL 的 GAE。回合结束时停止递推，时间截断用 reset 前末状态估值。整批采满且回合仍在继续时，从末状态价值 bootstrap。SB3 的 <code>collect_rollouts</code> 与 <code>compute_returns_and_advantage</code> 可以逐项对照。<code>gym_benchmark/run_comparison.py</code> 采用 <strong>8 环境 × 128 步</strong>，每条轨迹在自己的段尾 bootstrap。<strong>V2/V3 的 256 是本实验选的</strong>：为了保持 2,048 步的总预算，V3 取 2,048 / 8 = 256，V2 在单环境中也每 256 步切段以作对照。<a href="https://arxiv.org/abs/1506.02438">GAE 原论文</a> · <a href="https://github.com/DLR-RM/stable-baselines3/blob/v2.4.1/stable_baselines3/common/buffers.py">SB3 的 GAE 递推</a> · <a href="https://stable-baselines3.readthedocs.io/en/v2.4.1/_modules/stable_baselines3/common/on_policy_algorithm.html#OnPolicyAlgorithm.collect_rollouts">SB3 的时间截断处理</a></td>
+</tr>
+<tr>
+<td><strong>学习率：固定与衰减</strong></td>
+<td>固定组沿用 FreeRL 的 Adam 和 0.0003。SB3 发布的 Walker 模型也报告固定 0.0003。<strong>C、F、D</strong> 的两次降档及 16B 后的尾段公式复现 <code>gym_benchmark/train_long.py::learning_rate</code>，在 Walker 代码中对应 <code>reference_learning_rate</code>。这些分段边界属于本次实验采用的分段日程。<a href="../../config.py">共享配置</a> · <a href="PPO2_walker.py">本实验的分段函数</a> · <a href="https://huggingface.co/sb3/ppo-BipedalWalker-v3/blob/main/config.yml">SB3 Walker 的学习率配置</a></td>
+</tr>
+<tr>
+<td><strong>熵系数：0.01、0、0.001</strong></td>
+<td><strong>0.01（A、C）</strong> 沿用 FreeRL 的基线。<code>gym_benchmark</code> 所用的算法类也有 0.01 回退值，但其 Walker benchmark 实际显式设为 <strong>0</strong>，SB3 的公开 Walker 配置也为 <strong>0</strong>。<strong>0.001（E、F、P4 加熵）</strong> 是本实验补测的数值。Beachcities 的 SB3 Walker 模型卡报告同值。熵的计算可对照 ElegantRL 的 <code>ActorPPO.get_logprob_entropy</code>：取原始高斯各维熵之和。各系数组只改变本项目目标中的权重。<a href="../../config.py">FreeRL 共享配置</a> · <a href="https://github.com/AI4Finance-Foundation/ElegantRL/blob/master/elegantrl/agents/AgentPPO.py">ElegantRL 高斯熵实现</a> · <a href="https://huggingface.co/sb3/ppo-BipedalWalker-v3/blob/main/config.yml">SB3 Walker 配置</a> · <a href="https://huggingface.co/beachcities/ppo-BipedalWalker-v3-A100-SOTA">Beachcities 模型卡</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3>ElegantRL 与 Walker 对照实验的参数</h3>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>来源</th>
+<th>每个采样进程的环境数 × 每环境采样步数</th>
+<th>Actor / Critic 学习率</th>
+<th style="text-align: right;">熵系数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ElegantRL 在线 Walker 单环境示例</td>
+<td>1 × 4,800（<code>max_step * 3</code>）</td>
+<td>固定 0.0001</td>
+<td style="text-align: right;">0.02</td>
+</tr>
+<tr>
+<td>ElegantRL 在线 Walker 向量环境示例</td>
+<td>8 × 1,600（<code>horizon_len = max_step</code>）</td>
+<td>固定 0.0002</td>
+<td style="text-align: right;">0.02</td>
+</tr>
+<tr>
+<td><code>gym_benchmark</code> 的 Walker 对比</td>
+<td>8 × 128</td>
+<td>固定组 0.0003。衰减组从 0.0003 开始，按训练环境步分段下降</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table></div>
+<p>前两行对应官方 <code>examples/demo_A2C_PPO.py</code> 的两个 BipedalWalker 函数。这里的 <code>num_envs</code> 是每个采样进程里的环境数，<code>horizon_len</code> 是每个环境连续采多少步。仓库早期版本也有向量 Walker 示例，其中环境数为 4。表内采用本次核对的在线示例取值。<a href="https://raw.githubusercontent.com/AI4Finance-Foundation/ElegantRL/master/examples/demo_A2C_PPO.py">ElegantRL 在线 Walker 配置</a> · <a href="https://github.com/AI4Finance-Foundation/ElegantRL/blob/931642e3fd46e6a8696020ff77ee8a288e7e53f0/examples/demo_A2C_PPO.py">早期版本的 Walker 配置</a></p>
+<p><strong>采样和 GAE。</strong> ElegantRL 的普通 PPO 已提供向量环境采样，并在 <code>get_advantages</code> 中按环境保留各自的末状态估值和优势，沿时间维倒序计算。V3 只沿用「每个环境各提供一段轨迹、GAE 在各段边界切开」的思路。它在同一训练进程中维护 8 个独立的普通 Gym 环境，先在环境 0 连采 256 步，再切到环境 1，依次采到环境 7。每一步 Actor 只接收 1 个状态。收满 2,048 步后合并更新。此实验没有使用 VectorEnv 接口或 8 状态批量推理。V2 则让单环境采满 2,048 步，在同一批内部独立设置 256 步的 GAE 边界。这是本实验单独加入的对照。<a href="https://github.com/AI4Finance-Foundation/ElegantRL/blob/master/elegantrl/agents/AgentPPO.py">ElegantRL 的向量采样和优势计算</a></p>
+<p><strong>学习率。</strong> 上面两个 ElegantRL Walker 示例各自给普通 PPO 设置一个固定学习率。在下方链接的 ElegantRL 版本中，多智能体 MAPPO 另有 <code>lr_decay(episode, episodes)</code>，对 Actor 与 Critic 调用线性衰减。我们 C/F/D 所用的 1B、9B、12B、16B 边界及尾段公式，直接来源是 <code>train_long.py</code> 的 <code>learning_rate</code> 函数。在核对的官方普通 PPO 和 Walker 示例里未找到同一套日程。<a href="https://github.com/AI4Finance-Foundation/ElegantRL/blob/24228304867bdc80165de435a598ef90b1893598/elegantrl/agents/AgentMAPPO.py">ElegantRL MAPPO 学习率接口</a> · <a href="PPO2_walker.py">本实验分段学习率函数</a></p></section>
+<section id="part-7"><h2>7. 数据来源与重画</h2>
+<p><a href="scores.csv">逐种子数据</a> 每行对应一次独立训练，包含三种回报、训练分钟数和六个变化参数。<code>last</code>、<code>last50</code>、<code>fixed30</code> 分别对应第 2 节的三张逐种子表。<code>P4_entropy_0001</code> 是实验记录中的名称，实际熵系数为 <strong>0.001</strong>。</p>
+<ul>
+<li><code>logs/walker_5seeds_20261203-161237-469065/</code> 下的 <code>protocol.json</code> 与 <code>jobs/</code> 包含 11 组。部分模型来自早期筛选批次 <code>walker_ablation_20261202-203515-545426</code> 或基线批次。总览中每种配置的每个种子只计一次。早期另行确认用的 94000～94029 与本图的复评种子分开。</li>
+<li><code>logs/walker_p4_entropy_0001_20261204-123922/</code> 下的协议与逐模型记录补充第 12 组。每个 job 的 <code>checkpoint</code> 指向实际模型，其目录内的 TensorBoard 事件提供逐次回报和时间戳。</li>
+<li><a href="train_walker_ablation.py">训练与复评入口</a>、<a href="PPO2_walker.py">PPO 与分段学习率实现</a>、<a href="../../config.py">共享配置</a>、<a href="plot_walker_overview.py">总览绘图脚本</a>。</li>
+</ul>
+<p>浏览报告可直接打开两张 PNG。重画需要上述实验日志、模型目录及其配置文件，公开页面不附带这些训练文件。备齐数据后，在仓库根目录执行下列命令。脚本会校验 60 个运行的评估步数、地形与回报。</p>
+<pre><code class="language-powershell">python PPO_reconstruct_file/experience/walker/plot_walker_overview.py
+</code></pre>
+<p>如只更新报告文字或表格，安装 Python-Markdown 后从仓库根目录运行 <code>python PPO_reconstruct_file/experience/build_reports.py</code>。它读取两个专题的 README 和 CSV，重新生成 Walker 与<a href="../speed/index.html">单环境加速</a>的网页，无需训练日志。</p></section></article>
+</div>
+</main>
+<footer><a href="../device_benchmark/index.html">CPU、GPU 与混合训练 ↗</a><a href="#top">返回顶部 ↑</a></footer>
+<script>
+const rows=[{"group":"A","seed":"0","last":"285.3194580078125","last50":"284.5276739501953","fixed30":"274.3745194753011","minutes":"39.40305103063584","lr_decay":"False","ent_weight":"0.01","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"A","seed":"1","last":"-101.59141540527344","last50":"84.11876541137696","fixed30":"-47.6072883605957","minutes":"35.62069186369578","lr_decay":"False","ent_weight":"0.01","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"A","seed":"2","last":"279.79840087890625","last50":"258.0339994812012","fixed30":"272.49449462890624","minutes":"35.22000002463658","lr_decay":"False","ent_weight":"0.01","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"A","seed":"3","last":"283.0425720214844","last50":"271.78803009033203","fixed30":"283.5470479329427","minutes":"34.92172799507777","lr_decay":"False","ent_weight":"0.01","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"A","seed":"4","last":"282.2852783203125","last50":"266.89984268188476","fixed30":"274.1016354878744","minutes":"33.88193314472834","lr_decay":"False","ent_weight":"0.01","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"E","seed":"0","last":"303.3139343261719","last50":"304.1718420410156","fixed30":"292.8576136271159","minutes":"36.56269834836324","lr_decay":"False","ent_weight":"0.001","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"E","seed":"1","last":"47.5704345703125","last50":"286.48255920410156","fixed30":"265.1843907674154","minutes":"38.14755001068115","lr_decay":"False","ent_weight":"0.001","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"E","seed":"2","last":"306.9559020996094","last50":"306.5298626708984","fixed30":"306.03150838216146","minutes":"36.48162140846252","lr_decay":"False","ent_weight":"0.001","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"E","seed":"3","last":"301.9956970214844","last50":"262.96567779541016","fixed30":"283.4323445638021","minutes":"37.75432532628377","lr_decay":"False","ent_weight":"0.001","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"E","seed":"4","last":"-93.10206604003906","last50":"255.65586669921876","fixed30":"275.97002665201825","minutes":"38.815982262293495","lr_decay":"False","ent_weight":"0.001","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"B","seed":"0","last":"305.80877685546875","last50":"301.8668469238281","fixed30":"277.4679570515951","minutes":"43.264681696891785","lr_decay":"False","ent_weight":"0.0","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"B","seed":"1","last":"300.0552062988281","last50":"258.6609046936035","fixed30":"293.9055699666341","minutes":"34.63247388998668","lr_decay":"False","ent_weight":"0.0","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"B","seed":"2","last":"304.8976135253906","last50":"285.22841094970704","fixed30":"263.8121637980143","minutes":"42.667772050698595","lr_decay":"False","ent_weight":"0.0","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"B","seed":"3","last":"312.3226623535156","last50":"294.73687644958494","fixed30":"266.65873591105145","minutes":"36.669920023282366","lr_decay":"False","ent_weight":"0.0","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"B","seed":"4","last":"306.0520935058594","last50":"301.9209857177734","fixed30":"306.0079793294271","minutes":"37.911148051420845","lr_decay":"False","ent_weight":"0.0","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"C","seed":"0","last":"281.5538330078125","last50":"274.84878860473634","fixed30":"282.9064036051432","minutes":"38.31748643716176","lr_decay":"True","ent_weight":"0.01","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"C","seed":"1","last":"283.88897705078125","last50":"201.83548171997072","fixed30":"224.14869435628256","minutes":"39.04504441817601","lr_decay":"True","ent_weight":"0.01","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"C","seed":"2","last":"279.2056579589844","last50":"88.508179397583","fixed30":"54.071203994750974","minutes":"44.80000166893005","lr_decay":"True","ent_weight":"0.01","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"C","seed":"3","last":"288.9991760253906","last50":"286.8855694580078","fixed30":"284.2997731526693","minutes":"37.914092763264975","lr_decay":"True","ent_weight":"0.01","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"C","seed":"4","last":"8.743080139160156","last50":"264.27617126464844","fixed30":"273.4650578816732","minutes":"42.85243014097214","lr_decay":"True","ent_weight":"0.01","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"F","seed":"0","last":"296.1351013183594","last50":"294.1971826171875","fixed30":"294.8656870524089","minutes":"37.466737031936646","lr_decay":"True","ent_weight":"0.001","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"F","seed":"1","last":"293.82666015625","last50":"287.92792984008787","fixed30":"295.22486775716146","minutes":"39.73583902915319","lr_decay":"True","ent_weight":"0.001","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"F","seed":"2","last":"-75.72233581542969","last50":"149.30334465026854","fixed30":"263.0961191813151","minutes":"35.12339991728465","lr_decay":"True","ent_weight":"0.001","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"F","seed":"3","last":"9.25335693359375","last50":"233.9994662475586","fixed30":"216.92417882283527","minutes":"39.077845668792726","lr_decay":"True","ent_weight":"0.001","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"F","seed":"4","last":"290.56329345703125","last50":"287.6811001586914","fixed30":"290.9036509195964","minutes":"39.659742379188536","lr_decay":"True","ent_weight":"0.001","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"D","seed":"0","last":"296.23272705078125","last50":"261.98434829711914","fixed30":"281.2403060913086","minutes":"43.23996860583623","lr_decay":"True","ent_weight":"0.0","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"D","seed":"1","last":"-93.84313201904297","last50":"204.42654739379884","fixed30":"-81.43865152994792","minutes":"35.775691497325894","lr_decay":"True","ent_weight":"0.0","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"D","seed":"2","last":"285.499267578125","last50":"185.7003759765625","fixed30":"250.77749404907226","minutes":"43.259271037578586","lr_decay":"True","ent_weight":"0.0","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"D","seed":"3","last":"283.12762451171875","last50":"192.76496429443358","fixed30":"283.68548889160155","minutes":"39.44447809060414","lr_decay":"True","ent_weight":"0.0","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"D","seed":"4","last":"296.6654968261719","last50":"296.4258526611328","fixed30":"288.37268117268883","minutes":"43.12190999984741","lr_decay":"True","ent_weight":"0.0","tanh_mean":"True","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"P2","seed":"0","last":"279.0181579589844","last50":"270.1783724975586","fixed30":"271.5731377919515","minutes":"41.93481360673904","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"P2","seed":"1","last":"289.95806884765625","last50":"287.8322119140625","fixed30":"288.4608632405599","minutes":"41.67506696383158","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"P2","seed":"2","last":"295.43096923828125","last50":"258.0559312438965","fixed30":"241.12438532511393","minutes":"35.26407641172409","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"P2","seed":"3","last":"289.17010498046875","last50":"272.50511627197267","fixed30":"277.61947606404624","minutes":"39.16146007378896","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"P2","seed":"4","last":"282.2110900878906","last50":"264.910732421875","fixed30":"263.7662081400553","minutes":"41.18170323769252","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"False","num_envs":"1","gae_segment_steps":""},{"group":"P3","seed":"0","last":"305.0938415527344","last50":"288.72581756591796","fixed30":"258.01025466918946","minutes":"44.06464259227117","lr_decay":"False","ent_weight":"0.0","tanh_mean":"True","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P3","seed":"1","last":"297.4156494140625","last50":"298.1364715576172","fixed30":"287.6480003356934","minutes":"48.88658401966095","lr_decay":"False","ent_weight":"0.0","tanh_mean":"True","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P3","seed":"2","last":"305.210693359375","last50":"224.08307266235352","fixed30":"255.0236437479655","minutes":"37.34662592808406","lr_decay":"False","ent_weight":"0.0","tanh_mean":"True","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P3","seed":"3","last":"312.77716064453125","last50":"311.739755859375","fixed30":"312.80849405924477","minutes":"41.0517639040947","lr_decay":"False","ent_weight":"0.0","tanh_mean":"True","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P3","seed":"4","last":"297.3675842285156","last50":"296.4207196044922","fixed30":"287.6771418253581","minutes":"45.545843144257866","lr_decay":"False","ent_weight":"0.0","tanh_mean":"True","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P4","seed":"0","last":"287.0093078613281","last50":"270.474278717041","fixed30":"275.9154239654541","minutes":"42.24666499694188","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P4","seed":"1","last":"292.4042053222656","last50":"279.769001159668","fixed30":"293.32976582845055","minutes":"45.209495985507964","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P4","seed":"2","last":"87.83026123046875","last50":"292.71814453125","fixed30":"289.1043281555176","minutes":"34.832710937658945","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P4","seed":"3","last":"291.73248291015625","last50":"286.4777819824219","fixed30":"288.25014038085936","minutes":"34.996791084607445","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P4","seed":"4","last":"297.80816650390625","last50":"291.2998394775391","fixed30":"294.5698720296224","minutes":"34.242827304204305","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P4_entropy_0001","seed":"0","last":"285.2562561035156","last50":"255.17761947631837","fixed30":"244.58709869384765","minutes":"38.41042283376058","lr_decay":"False","ent_weight":"0.001","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P4_entropy_0001","seed":"1","last":"279.3118896484375","last50":"244.2674526977539","fixed30":"244.22764828999837","minutes":"38.859440954526264","lr_decay":"False","ent_weight":"0.001","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P4_entropy_0001","seed":"2","last":"281.862548828125","last50":"265.27159271240237","fixed30":"272.8491694132487","minutes":"39.08602902889252","lr_decay":"False","ent_weight":"0.001","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P4_entropy_0001","seed":"3","last":"279.95513916015625","last50":"280.6424957275391","fixed30":"260.5986399332682","minutes":"40.28936222394307","lr_decay":"False","ent_weight":"0.001","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"P4_entropy_0001","seed":"4","last":"282.3290100097656","last50":"270.87452819824216","fixed30":"263.1182484944662","minutes":"35.86229304075241","lr_decay":"False","ent_weight":"0.001","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":""},{"group":"V2","seed":"0","last":"300.35394287109375","last50":"295.2169815063477","fixed30":"293.7575347900391","minutes":"35.77903887828191","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":"256"},{"group":"V2","seed":"1","last":"-133.333984375","last50":"152.84866760253905","fixed30":"-107.4545534769694","minutes":"35.72520271539688","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":"256"},{"group":"V2","seed":"2","last":"41.81451416015625","last50":"273.9030017089844","fixed30":"257.8467653910319","minutes":"36.367181702454886","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":"256"},{"group":"V2","seed":"3","last":"276.4696350097656","last50":"275.3816018676758","fixed30":"270.8311513264974","minutes":"41.91324349244436","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":"256"},{"group":"V2","seed":"4","last":"281.8019714355469","last50":"276.2450747680664","fixed30":"282.26581217447915","minutes":"42.11773515542348","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"1","gae_segment_steps":"256"},{"group":"V3","seed":"0","last":"301.7765197753906","last50":"237.06678443908692","fixed30":"278.5317830403646","minutes":"36.19442865451177","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"8","gae_segment_steps":"256"},{"group":"V3","seed":"1","last":"297.02117919921875","last50":"244.7663874053955","fixed30":"269.51623980204266","minutes":"37.125750720500946","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"8","gae_segment_steps":"256"},{"group":"V3","seed":"2","last":"293.4893798828125","last50":"275.5225305175781","fixed30":"293.52891947428384","minutes":"35.452060878276825","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"8","gae_segment_steps":"256"},{"group":"V3","seed":"3","last":"297.487548828125","last50":"297.15288208007814","fixed30":"285.00879669189453","minutes":"38.79413118759791","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"8","gae_segment_steps":"256"},{"group":"V3","seed":"4","last":"293.8232727050781","last50":"296.20306579589845","fixed30":"294.7820190429687","minutes":"41.33553642829259","lr_decay":"False","ent_weight":"0.0","tanh_mean":"False","tanh_action":"True","num_envs":"8","gae_segment_steps":"256"}];
+const $=id=>document.getElementById(id);
+const avg=values=>values.reduce((s,v)=>s+v,0)/values.length;
+const fmt=x=>x.toFixed(2);
+const signed=x=>(x>0?'+':'')+fmt(x);
+function options(id,key,display=x=>x){
+  for(const value of new Set(rows.map(row=>row[key]))) $(id).add(new Option(display(value),value));
+}
+
+
+const label=x=>x==='P4_entropy_0001'?'P4 + 熵 0.001':x;
+options('base','group',label);options('trial','group',label);
+$('base').value='P2';$('trial').value='P4';
+$('swap').onclick=()=>{const v=$('trial').value;$('trial').value=$('base').value;$('base').value=v;draw()};
+const fields=[
+ ['lr_decay','学习率',x=>x==='True'?'衰减':'固定'],['ent_weight','熵系数',Number],
+ ['tanh_mean','均值',x=>x==='True'?'tanh':'线性'],['tanh_action','执行',x=>x==='True'?'tanh':'clip'],
+ ['num_envs','采样',x=>x+' × '+2048/x],['gae_segment_steps','额外切段',x=>x||'无']
+];
+function draw(){
+  const metric=$('metric').value;
+  const get=id=>rows.filter(r=>r.group===$(id).value).sort((a,b)=>a.seed-b.seed);
+  const a=get('base'), b=get('trial');
+  const diff=a.map((r,i)=>Number(b[i][metric])-Number(r[metric]));
+  const range=Math.max(1,...diff.map(Math.abs));
+  const fieldsChanged=fields.filter(([key])=>a[0][key]!==b[0][key]);
+  $('tags').innerHTML=fieldsChanged.map(([key,title,display])=>'<span>'+title+'　'+display(a[0][key])+' → '+display(b[0][key])+'</span>').join('')||'<span>两组配置相同</span>';
+  $('chart').innerHTML='<div class="pair muted"><span>种子</span><span>对照组</span><span>实验组</span><div class="axis">← 下降　0　上升 →</div><span>回报差</span></div>'+
+    diff.map((d,i)=>'<div class="pair"><span>'+a[i].seed+'</span><span>'+fmt(+a[i][metric])+'</span><span>'+fmt(+b[i][metric])+'</span><div class="track '+(d<0?'down':'')+'"><i style="left:'+(50+50*Math.min(0,d)/range)+'%;width:'+50*Math.abs(d)/range+'%"></i></div><strong class="'+(d<0?'down':'up')+'">'+signed(d)+'</strong></div>').join('');
+  const summary=data=>{const v=data.map(x=>+x[metric]),m=avg(v);return label(data[0].group)+'　'+fmt(m)+' ± '+fmt(Math.sqrt(v.reduce((s,x)=>s+(x-m)**2,0)/(v.length-1)))};
+  $('verdict').textContent=summary(a)+'　→　'+summary(b)+'　·　均差 '+signed(avg(diff))+'　·　'+diff.filter(x=>x>0).length+' 胜 '+diff.filter(x=>x===0).length+' 平 '+diff.filter(x=>x<0).length+' 负';
+  $('note').textContent='回报差按实验组减对照组计算，横条以零为中心。汇总采用五个种子的均值 ± 样本标准差。'+(metric==='fixed30'?'每个种子在相同的 30 个地形上复评。':'在线评估地形随回合变化，适合观察训练趋势。');
+}
+
+for(const input of document.querySelectorAll('select')) input.onchange=draw;
+draw();$('explore').hidden=false;
+</script>
+</body>
+</html>

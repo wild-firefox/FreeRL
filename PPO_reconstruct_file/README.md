@@ -8,6 +8,12 @@ python PPO_reconstruct_file/train_p4.py --workers 2
 
 普通 PPO 使用固定学习率 0.0003、零熵奖励、6 个 epoch、小批 256、γ=0.99、GAE λ=0.95。连续策略采用线性均值，训练时在 buffer 保存高斯原始样本，执行时先取 tanh 再映射到环境动作范围，评估时执行 tanh(均值)。CartPole 使用分类分布采样，评估取 logits 最大的动作。Walker 的原始消融和参数对照见 [实验 README](experience/walker/README.md)。
 
+普通离散和连续环境的单环境 Memory 保留 `state, action, reward, mask_1, mask_2`。其中 `mask_1` 控制 TD 的下一状态估值，`mask_2` 控制 GAE 是否跨步递推。纯时间截断时已经把重置前的末状态价值补进学习奖励，因此本采样器的两个掩码都等于 `1 - done`。开启 CPU 加速时，[SingleMaskMemory](experience/speed/adaptive_ppo.py) 每步只存 `state, action, reward, mask`，组批后 `masks_1` 和 `masks_2` 指向同一份只读张量。若自行实现未提前补偿截断价值的采样器，请保留两个独立的掩码。GAE 接口仍支持分别传入两个掩码。
+
+主版、Trick 和多成员 PPO 在第一轮梯度更新前，用整批观测和原始动作算一次旧策略的联合对数概率，后续各轮共用这个固定分母。采样和重算要用相同的参数、实际网络输入和确定的前向过程。P4 关闭 Dropout，开启 ObsRMS 时直接使用当时已归一化的观测。单步和批量计算可能有 FP32 舍入差异。
+
+[斗地主](experience/game/botzone_FightTheLandlord/train.py) 每手的合法候选不同，保留有序候选及所选动作的 `old_log_probs`。[Trick PPO](experience/trick/PPO2.py) 收到该字段就直接用作分母，仍用当时的候选计算新概率。需要完整 KL 时另取旧分布。多成员 F 组在任何成员更新前冻结来源和接收方的分布，G 组单独计算混合策略的概率。
+
 ## 运行配置
 
 [config.py](config.py) 统一设置普通 PPO 的默认运行方式。命令行参数只覆盖本次运行。
@@ -15,6 +21,7 @@ python PPO_reconstruct_file/train_p4.py --workers 2
 | 配置 | 默认值 | 作用 | 命令行 |
 |---|---:|---|---|
 | `PPO_COBFIG['num_envs']` | 1 | 同一个策略控制多少个采样环境，须整除 `PPO.horizon` | `--num-envs 8` |
+| `PPO_COBFIG['device_mode']` | `cpu` | 选择采样、评估与更新设备 | `--device-mode cpu`、`cuda` 或 `hybrid` |
 | `PPO_COBFIG['use_speed']` | True | 启用普通 PPO 和 Trick PPO 共用的 CPU 加速 | `--use-speed`、`--baseline` 或 `--no-use-speed` |
 | `TRAIN_WORKERS` | 2 | 主目录批量训练时同时运行的独立策略数 | `--workers 2` |
 | [`BENCHMARK_WORKERS`](experience/benchmark/benchmark_config.py) | 3 | benchmark 独立设置的并发任务数 | `--workers 3` |
@@ -25,6 +32,48 @@ python PPO_reconstruct_file/train_p4.py --workers 2
 直接运行 [PPO2.py](PPO2.py) 时，文件末尾依次复制主配置、创建训练环境、构造 `PPO(config)` 并调用 `train`。普通版和 [Trick 版](experience/trick/PPO2.py) 各自持有一个 `PPOAcceleration` 实例，两版都用 `config['use_speed']` 选择是否加速。两种模式保存的 `agent_class` 都是 `PPO`，实际开关、环境数和种子见 `config.json` 的 `use_speed`、`num_envs` 和 `env_seeds`。具体启用的采样优化项见训练日志。
 
 [train_tricks.py](experience/trick/train_tricks.py) 也接受 `--use-speed` 和 `--baseline`。关闭加速仍按原方案做归一化、探索计数、KL 调节和 CNN 编码。Trick 的采样环境数由实验方案决定。历史配置缺少 `use_speed` 时默认关闭加速。
+
+## 中断后从哪一步继续
+
+普通 PPO、benchmark 和 Trick PPO 共用 [config.py](config.py) 的 `PPO_COBFIG['checkpoint']`。默认 `enabled=True`、`interval=50`、`resume_path=None`。第 1 次更新、每满 50 次更新和达到目标迭代数时，先把完整断点写到临时文件，再替换同一份 `model_latest.pth`。例如第 127 次更新中断，重启后会从已保存的第 100 次接着做第 101 次。将 `interval` 改成 1 可在每次更新后保存，磁盘写入量也会增加。按回合训练只在完整更新后保存，最后不足一批的采样需从上个断点重做。
+
+从仓库根目录执行。将路径替换成训练目录中的文件，保留同目录的 `config.json`、TensorBoard 事件和 `model_best.pth`。仅加载自己信任的断点。
+
+```powershell
+# 普通 PPO 和 Trick PPO 均可用。沿用原计划，续写原目录
+python PPO_reconstruct_file/train_batch.py --resume "训练目录/model_latest.pth"
+# 或将累计目标改为 2,004 次，已有 334 次时再更新 1,670 次
+python PPO_reconstruct_file/train_batch.py --resume "训练目录/model_latest.pth" --iterations 2004
+```
+
+也可在单次训练前设置 `config['checkpoint']['resume_path']`，其余参数保留原实验值。多种子批次应把这个全局路径留空，每个任务各存一份。上述命令只更新指定种子的训练目录，批次汇总需另行刷新。[多策略实验](experience/multi_ppo/README.md#中断恢复与追加预算)有自己的队列入口，A 组也走该入口。
+
+| 文件 | 保存内容与用途 |
+|---|---|
+| `model_latest.pth` | 更新结束后的模型、Adam、各随机数状态、训练与在线评估环境、当前观测和回合进度。Trick 版还恢复归一化统计、探索计数和调节后的学习率。 |
+| `model_best.pth`、`model_final.pth` | 评估最佳、最终策略。历史权重缺少的模拟器现场无法事后补出。 |
+
+[env_checkpoint.py](env_checkpoint.py) 只处理环境现场，算法各自保存学习状态。CartPole、Pendulum、Humanoid 和 MiniGrid 恢复模拟器或网格状态，LunarLander 和 Seaquest 回放当前回合，Seaquest 同时恢复 ALE 和叠帧。Walker 的 Box2D 世界跨回合复用，需按顺序回放此前的重置和动作，恢复耗时会随步数增加。每 100 万个 Walker 动作约占 15.3 MiB，训练和在线评估分别记录。向量采样逐个恢复子环境。重放只执行已记录的动作，不更新模型或累计训练步数。
+
+保持相同环境版本、封装和设备设置。LinearLR 的学习率依赖计划终点，只能按原预算恢复。新环境尚未实现恢复时可设 `enabled=False`，仍保存最佳和最终权重。可在本目录运行 `python -m unittest test_checkpoint` 做短程对照。
+
+## 设备模式
+
+| `device_mode` | 策略采样与评估 | GAE、前后向与 Adam |
+|---|---|---|
+| `cpu` | CPU | CPU |
+| `cuda` | GPU | GPU |
+| `hybrid` | CPU | GPU |
+
+Gymnasium 的环境步进仍在 CPU。选择后两项需要可用 CUDA。单环境示例可从仓库根目录运行。
+
+```powershell
+python PPO_reconstruct_file/PPO2.py --env Pendulum-v1 --iterations 3 --device-mode hybrid
+```
+
+[公共设备函数](PPO2_utils.py)按采样端和学习端返回两个设备。普通 PPO、Trick 和 TCN 的混合模式在采样端整批计算旧动作对数概率，将轨迹、末值、归一化统计传给学习端，完成更新后把参数同步回采样模型。优化器只在学习端维护。Dropout 需为 0。使用外部脚本直接加载 `agent.P` 后，请在采样前调用 `sync_rollout_model(agent)`。内置权重加载和固定种子评估已经处理同步。
+
+`use_speed` 独立控制 CPU 优化。混合模式可以加速 CPU 推理，GPU 更新使用原 PyTorch 路径。续训沿用原设备模式，旧配置的 `use_gpu=False/True` 对应 `cpu/cuda`。跨设备的浮点运算与随机数流可能不同。参见[各环境与网络规模的测速](experience/device_benchmark/README.md)。
 
 ## CPU 加速和向量采样
 

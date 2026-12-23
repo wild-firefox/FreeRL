@@ -32,7 +32,7 @@
 
 共 {{count}} 份主表训练记录，按目录去重。{{status}}
 
-[配置源文件](../../../config.py)中有历史用途的 eval_interval 和 eval_episodes 字段。本次按 num_iterations 训练，实际间隔由 iteration_eval.interval=1 控制。[导出表](../data/hyperparameters.csv)的 eval_interval 表示实际每几次更新评估一次，episode_eval_interval 单独保留按回合训练时读取的值 5。SB3 复跑在每次更新后评估，不使用该历史字段。通用 normalize_obs 和实验分支 tricks.obs_rms 是两个独立开关。
+[配置源文件](../../../config.py)中有历史用途的 eval_interval 和 eval_episodes 字段。本次按 num_iterations 训练，实际间隔由 iteration_eval.interval=1 控制。[导出表](../data/hyperparameters.csv)的 eval_interval 表示实际每几次更新评估一次，episode_eval_interval 单独保留按回合训练时读取的值 5。SB3 复跑在每次更新后评估，不使用该历史字段。环境封装直接返回原始观测，实验分支使用 tricks.obs_rms 控制观测标准化。
 
 ### MultiRoom N6 补齐训练种子
 

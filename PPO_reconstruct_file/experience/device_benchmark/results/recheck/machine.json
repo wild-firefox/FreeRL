@@ -1,0 +1,11 @@
+{
+  "cpu": "Intel(R) Core(TM) Ultra 9 275HX",
+  "logical_cpus": 24,
+  "system": "Windows-10-10.0.26200-SP0",
+  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "torch": "2.9.1+cu130",
+  "cuda": "13.0",
+  "python": "3.11.5",
+  "memory_gib": 63.4,
+  "driver": "595.97"
+}

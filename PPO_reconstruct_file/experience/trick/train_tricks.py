@@ -54,7 +54,7 @@ def train_one(env_id, algo, seed, *, agent_class, log_root, num_iterations, run_
         cfg.update(discrete=discrete, s_dim=eval_env.observation_space.shape[0],
                    a_dim=int(eval_env.action_space.n) if discrete else eval_env.action_space.shape[0])
         agent = agent_class(cfg)
-        print(f"{env_id} {algo} seed={seed} use_speed={cfg['use_speed']} num_envs={cfg['num_envs']}", flush=True)
+        print(f"{env_id} {algo} seed={seed} device_mode={cfg['device_mode']} use_speed={cfg['use_speed']} num_envs={cfg['num_envs']}", flush=True)
         agent.train(training, num_iterations=num_iterations,
                     eval_env_wrapper=gymEnvWrapper(eval_env, cfg), make_eval_env=make_env_from_config)
         if cfg['use_speed']:
@@ -79,6 +79,8 @@ def main():
         baseline_batch = None
         names = variants_for(env)
         if args.tanh_vs:
+            from PPO2_utils import device_mode
+
             paths = [file for batch in references
                      for file in (batch / env / 'seed_0/P4').glob('*/ppo_metrics.json')]
             if len(paths) != 1:
@@ -87,14 +89,14 @@ def main():
             for seed in SEEDS:
                 report, = (baseline_batch / env / f'seed_{seed}' / 'P4').glob('*/ppo_metrics.json')
                 cfg = json.loads(report.with_name('config.json').read_text(encoding='utf-8'))
-                if (cfg['seed'] != seed or cfg['num_iterations'] != ITERATIONS[env]
+                if (device_mode(cfg) != args.device_mode or cfg['seed'] != seed or cfg['num_iterations'] != ITERATIONS[env]
                         or cfg['tricks'] != BASE_SWITCHES or cfg['PPO'] != PPO_COBFIG['PPO']
                         or cfg['final_eval_seeds'] != list(PPO_COBFIG['final_eval_seeds'])):
                     raise ValueError(f'Incompatible P4 baseline: {report}')
             names = ('Tanh',)
         batch = campaign / f'batch_{i}'
         modules = dict.fromkeys(names, 'experience.trick.PPO2')
-        launch = partial(train_one, run_options={'use_speed': args.use_speed})
+        launch = partial(train_one, run_options={'use_speed': args.use_speed, 'device_mode': args.device_mode})
         ok = run_batch(launch, modules, {env: ITERATIONS[env]}, SEEDS, args.workers,
                        by_iteration=True, batch_dir=batch, project_dir=HERE, report_all=True)
         if ok:

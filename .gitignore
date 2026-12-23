@@ -26,4 +26,11 @@ test copy.py
 
 /GNN_RL/
 /PPO_reconstruct_file/PPO2_trgppo_lookup.py
+
+
 PPO_reconstruct_file/experience/multi_ppo
+PPO_reconstruct_file/experience/game
+PPO_reconstruct_file/experience/tcn_ppo
+PPO_reconstruct_file/experience/temporal_ppo
+
+

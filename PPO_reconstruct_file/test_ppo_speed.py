@@ -10,8 +10,8 @@ import random
 
 from config import PPO_COBFIG, TRAIN_WORKERS
 from PPO2 import PPO
-from PPO2_utils import VectorEnv, gymEnvWrapper
-from experience.speed.adaptive_ppo import PPOAcceleration
+from PPO2_utils import VectorEnv, gymEnvWrapper, training_env
+from experience.speed.adaptive_ppo import PPOAcceleration, SingleMaskMemory
 import numpy as np
 import gymnasium as gym
 import torch
@@ -20,11 +20,79 @@ import torch
 def agents(discrete, size):
     config = deepcopy(PPO_COBFIG)
     # 单环境断言使用单条观测，独立于用户在 config.py 中选择的采样环境数。
-    config.update(discrete=discrete, a_dim=size, s_dim=4, use_gpu=False, seed=7, num_envs=1)
+    config.update(discrete=discrete, a_dim=size, s_dim=4, device_mode='cpu', seed=7, num_envs=1)
     return PPO(dict(deepcopy(config), use_speed=False)), PPO(dict(config, use_speed=True))
 
 
 class SpeedTests(unittest.TestCase):
+    def test_plain_rollout_and_old_policy_forward(self):
+        from experience.trick.PPO2 import PPO as TrickPPO
+        from experience.multi_ppo.PPO2 import PPO as MultiPPO
+        from experience.trick.trick_config import BASE_SWITCHES
+        for cls in (PPO, TrickPPO, MultiPPO):
+            for env_id in ("CartPole-v1", "Pendulum-v1"):
+                for speed in (False, True):
+                    with self.subTest(cls=cls.__module__, env=env_id, speed=speed):
+                        cfg = deepcopy(PPO_COBFIG)
+                        cfg.update(id=env_id, device_mode='cpu', use_speed=speed, num_envs=1,
+                                   seed=0, tricks=dict(BASE_SWITCHES), multi={"group": "A"})
+                        cfg["PPO"].update(horizon=12, K_epochs=2, mini_batch_size=6)
+                        with training_env(cfg) as env, redirect_stdout(StringIO()):
+                            agent = cls(cfg)
+                            agent.writer, agent._init_logging = Mock(), Mock()
+                            agent.train_init(env, None)
+                            batch = agent.explore_env(env)
+                            mask_fields = ("mask",) if speed else ("mask_1", "mask_2")
+                            self.assertEqual(agent.memory.Trajectory._fields, ("state", "action", "reward") + mask_fields)
+                            self.assertTrue(torch.equal(batch["masks_1"], batch["masks_2"]))
+                            self.assertEqual(batch["masks_1"].data_ptr() == batch["masks_2"].data_ptr(), speed)
+                            self.assertEqual(set(batch), {"states", "actions", "rewards", "masks_1", "masks_2"})
+                            # 首次梯度更新前整批调用一次。后续 2 轮各有 2 个小批，不重复计算旧概率。
+                            with patch.object(agent, "pi", wraps=agent.pi) as policy:
+                                agent.PPO_learn(batch, torch.tensor(0.))
+                            self.assertEqual([call.args[0].shape[0] for call in policy.call_args_list],
+                                             [12, 6, 6, 6, 6])
+
+    def test_single_mask_requires_shared_boundary(self):
+        memory = SingleMaskMemory()
+        # 未做截断补偿时两个掩码不同，不能把它们静默合并。
+        with self.assertRaises(ValueError):
+            memory.push(torch.zeros(2), torch.zeros(1), torch.ones(()), torch.ones(()), torch.zeros(()))
+        self.assertEqual(len(memory), 0)
+        # 原 GAE 仍能接受两个独立掩码。截断时保留下一状态估值，切断优势递推。
+        for agent in agents(False, 1):
+            adv, _ = agent.GAE(torch.tensor([1., 7.]), torch.tensor([2., 6.]),
+                               torch.ones(2), torch.tensor([0., 1.]), 0.5, 0.5, torch.tensor(0.))
+            torch.testing.assert_close(adv, torch.tensor([2., 1.]))
+
+    def test_trick_supplied_denominator_with_and_without_kl(self):
+        from experience.trick.PPO2 import PPO as TrickPPO
+        from experience.trick.trick_config import BASE_SWITCHES
+        for track in (False, True):
+            cfg = deepcopy(PPO_COBFIG)
+            cfg.update(discrete=True, a_dim=2, s_dim=4, device_mode='cpu', num_envs=1,
+                       diagnostics=track, tricks=dict(BASE_SWITCHES))
+            cfg["PPO"].update(K_epochs=1, mini_batch_size=4)
+            agent = TrickPPO(cfg)
+            agent.track_update = Mock()
+            states, actions = torch.zeros(4, 4), torch.ones(4, 1, dtype=torch.long)
+            dist = agent.pi(states, return_dist=True)
+            # 人为改变分母。首批 log ratio 必须是 0.25，不能被重算值替换为零。
+            saved = (dist.log_prob(actions[:, 0]) - 0.25).detach().requires_grad_()
+            batch = dict(states=states, actions=actions, rewards=torch.ones(4), masks_2=torch.ones(4),
+                         old_log_probs=saved)
+            with self.assertRaises(ValueError):
+                agent.PPO_learn(dict(batch, old_log_probs=torch.zeros(4, 2)))
+            with patch.object(agent, "pi", wraps=agent.pi) as calls, patch("torch.exp", wraps=torch.exp) as exp:
+                agent.PPO_learn(batch, torch.tensor(0.))
+            self.assertEqual(calls.call_count, 1 + int(track))
+            torch.testing.assert_close(exp.call_args.args[0], torch.full((4, 1), 0.25))
+            self.assertIsNone(saved.grad)
+            if track:
+                old_log_probs = agent.track_update.call_args.args[3]
+                self.assertFalse(old_log_probs.requires_grad)
+                torch.testing.assert_close(old_log_probs, saved.detach()[:, None])
+
     @torch.inference_mode()
     def test_samples_and_rng(self):
         for discrete, size in [(True, 2), (True, 18), (False, 1), (False, 4), (False, 17)]:
@@ -146,7 +214,7 @@ class SpeedTests(unittest.TestCase):
         def run(use_speed, folder):
             cfg = deepcopy(PPO_COBFIG)
             cfg.update(id='Pendulum-v1', seed=0, discrete=False, a_dim=1, s_dim=3,
-                       use_gpu=False, normalize_obs=True, num_envs=1, use_speed=use_speed, log_dir=str(folder / str(use_speed)))
+                       device_mode='cpu', num_envs=1, use_speed=use_speed, log_dir=str(folder / str(use_speed)))
             cfg['PPO'].update(horizon=32, mini_batch_size=16, K_epochs=2, activation='Tanh')
             agent = PPO(cfg)
             original = agent.P.forward
@@ -169,7 +237,7 @@ class SpeedTests(unittest.TestCase):
                     self.assertEqual(batch['masks_2'].sum().item(), 28)
                     self.assertIsNone(agent.P.rollout_std_cache)
                     agent.PPO_learn(batch)
-                    self.assertEqual(calls[32:], [32, 16, 16, 16, 16])
+                    self.assertEqual(calls[32:], [32, 16, 16, 16, 16])  # 先整批算一次旧概率
                     calls.clear()
                     score = agent.evaluate(wrapper, num_episodes=1)
                     self.assertEqual(calls, [1] * 8)
@@ -203,7 +271,7 @@ class SpeedTests(unittest.TestCase):
 class AdaptiveTests(unittest.TestCase):
     def test_layernorm_tanh_and_live_weights(self):
         cfg = deepcopy(PPO_COBFIG)
-        cfg.update(s_dim=3, a_dim=1, use_gpu=False, num_envs=1, discrete=False, squash_gaussian_action=False)
+        cfg.update(s_dim=3, a_dim=1, device_mode='cpu', num_envs=1, discrete=False, squash_gaussian_action=False)
         cfg['PPO'].update(policy_mlp_dim=64, activation='Tanh', layernorm=True)
         agent = PPO(dict(cfg, use_speed=True))
         self.assertIsInstance(agent.speed, PPOAcceleration)
@@ -319,8 +387,11 @@ class EntryPointTests(unittest.TestCase):
         from train_batch import resolve_agent_class
 
         # 在内存中修改默认值，验证每个入口都读取主配置，命令行覆盖不影响下一次启动。
-        with patch.dict(PPO_COBFIG, num_envs=4, use_speed=False):
-            for flags, expected_speed, count in ((['--use-speed', '--num-envs', '2'], True, 2), ([], False, 4)):
+        with patch.dict(PPO_COBFIG, num_envs=4, use_speed=False, device_mode='cpu'):
+            for flags, expected_speed, count, device in (
+                (['--use-speed', '--num-envs', '2', '--device-mode', 'hybrid'], True, 2, 'hybrid'),
+                ([], False, 4, 'cpu'),
+            ):
                 for entry in (train_p4, train_ppo_trpo, train_trgppo, train_benchmark):
                     mode = ['--by-iteration'] if entry in (train_ppo_trpo, train_trgppo) else []
                     with self.subTest(entry=entry.__name__, flags=flags), patch.object(entry, 'run_batch') as run:
@@ -329,6 +400,7 @@ class EntryPointTests(unittest.TestCase):
                         launch, modules, _, _, workers = run.call_args.args
                         self.assertIs(resolve_agent_class(modules['PPO']), PPO)
                         self.assertIs(launch.keywords['use_speed'], expected_speed)
+                        self.assertEqual(launch.keywords['device_mode'], device)
                         expected_workers = BENCHMARK_WORKERS if entry is train_benchmark else TRAIN_WORKERS
                         self.assertEqual((launch.keywords['num_envs'], workers), (count, expected_workers))
                         if 'TRPO' in modules:
@@ -341,6 +413,7 @@ class EntryPointTests(unittest.TestCase):
                             train_ppo_trpo.run_single_ppo('test', speed_logs=speed_logs)
                         self.assertIs(run.call_args.kwargs['agent_class'], PPO)
                         self.assertIs(run.call_args.kwargs['base_config']['use_speed'], expected_speed)
+                        self.assertEqual(run.call_args.kwargs['base_config']['device_mode'], device)
                         self.assertEqual(run.call_args.kwargs['num_envs'], count)
             self.assertEqual((PPO_COBFIG['num_envs'], PPO_COBFIG['use_speed']), (4, False))
 
@@ -402,7 +475,7 @@ class VectorSpeedTests(unittest.TestCase):
     def test_rollout_and_gae_keep_trajectories_separate(self):
         # 同一步中，三个环境分别继续、超时、真终止且超时。价值函数取 V(s) = s。
         cfg = deepcopy(PPO_COBFIG)
-        cfg.update(discrete=True, s_dim=1, a_dim=3, use_gpu=False, num_envs=3)
+        cfg.update(discrete=True, s_dim=1, a_dim=3, device_mode='cpu', num_envs=3)
         cfg['PPO'].update(horizon=6, gamma=0.5, lam=0.5)
         for use_speed in (False, True):
             with self.subTest(use_speed=use_speed):
@@ -425,6 +498,8 @@ class VectorSpeedTests(unittest.TestCase):
                 self.assertEqual((agent.step, agent.episode_num), (6, 2))
                 self.assertEqual(agent.train_return, [1., 1.])
                 self.assertEqual(batch['states'].flatten().tolist(), [0., 0., 0., 2., 77., 88.])
+                self.assertEqual(batch['masks_1'].data_ptr() == batch['masks_2'].data_ptr(), use_speed)
+                self.assertNotIn('old_log_probs', batch)
                 self.assertEqual(batch['rewards'].tolist(), [[1., 4., 1.], [1., 1., 1.]])
                 # 只补 γV(6)，不能补 V(77)，第 3 列的真终止不补价值。
                 adv, ret = agent.GAE(batch['rewards'], batch['states'].view(2, 3),

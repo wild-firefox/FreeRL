@@ -51,7 +51,7 @@ def main():
     if 'PPO2' in modules.values():
         validate_ppo_arguments(parser, args, by_iteration=args.by_iteration)
     # 仅普通 PPO 和 PPO_lr_decay 使用共享加速，TRGPPO 仍用自己的实现。
-    success = run_batch(partial(train_one, num_envs=args.num_envs, use_speed=args.use_speed), modules,
+    success = run_batch(partial(train_one, num_envs=args.num_envs, use_speed=args.use_speed, device_mode=args.device_mode), modules,
                         {args.env: budgets[args.env]} if args.env else budgets,
                         args.seed or SEEDS, args.workers, extend_batch=args.extend_batch,
                         by_iteration=args.by_iteration,

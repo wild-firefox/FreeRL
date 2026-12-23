@@ -17,7 +17,7 @@ from experience.benchmark.benchmark_config import SEAQUEST_FRAME_SIZE
 from experience.trick.experiments.log_paths import LOGS, new_batch_dir
 from experience.benchmark.benchmark_envs import make_env_from_config
 from experience.trick.PPO2 import PPO
-from PPO2_utils import gymEnvWrapper
+from PPO2_utils import gymEnvWrapper, device_mode
 import ale_py
 import gymnasium
 import numpy as np
@@ -135,7 +135,7 @@ def prepare(seed, folder, source_dir=SOURCE):
     source = original(seed, source_dir)
     cfg, old = read(source/'config.json'), read(source/'ppo_metrics.json')
     if (cfg['id'], cfg['algo'], cfg['seed'], cfg['num_iterations'], cfg['seaquest_frame_size'],
-        cfg['cpu_threads'], cfg['use_gpu'], cfg['PPO']['horizon']) != (ENV,'CNN84',seed,START,84,1,False,2048):
+        cfg['cpu_threads'], device_mode(cfg), cfg['PPO']['horizon']) != (ENV,'CNN84',seed,START,84,1,'cpu',2048):
         raise ValueError(f'Incompatible source: {source}')
     if not cfg['tricks']['cnn'] or len(old['online_returns']) != START or old['eval_seeds'] != list(range(91000,91030)):
         raise ValueError('Incomplete original results')

@@ -15,7 +15,7 @@ if not __package__:
     sys.path.insert(0, str(ROOT))
 
 import config  # 在命令行直接运行时，也在导入 PyTorch 前设置 OpenMP 等待策略。
-from PPO2_utils import NormedLinear, VectorEnv, gymEnvWrapper
+from PPO2_utils import Memory, NormedLinear, VectorEnv, gymEnvWrapper
 import gymnasium as gym
 import numpy as np
 import torch
@@ -171,6 +171,33 @@ def checked(name, candidate, validate):
     return candidate
 
 
+class SingleMaskMemory(Memory):
+    """只用于已把时间截断的末状态估值计入奖励的采样器。"""
+
+    def __init__(self):
+        super().__init__(fields=('state', 'action', 'reward', 'mask'))
+
+    def push(self, state, action, reward, mask_1, mask_2):
+        # 采样端明确传入同一个 mask 才能合并。不能静默丢掉两个含义不同的掩码。
+        if mask_1 is not mask_2:
+            raise ValueError('单掩码加速要求截断补偿已完成，并传入同一个 GAE 掩码')
+        self.memory.append(self.Trajectory(state, action, reward, mask_1))
+
+
+def pack_rollout(memory, device):
+    """按原接口返回两个只读的 GAE 输入。单掩码模式只 stack 一次，共用底层存储。"""
+    mem = memory.sample()
+    if isinstance(memory, SingleMaskMemory):
+        masks_1 = masks_2 = torch.stack(mem.mask).to(device)
+    else:
+        masks_1 = torch.stack(mem.mask_1).to(device)
+        masks_2 = torch.stack(mem.mask_2).to(device)
+    return dict(states=torch.stack(mem.state).to(device),
+                actions=torch.stack(mem.action).to(device),
+                rewards=torch.stack(mem.reward).to(device),
+                masks_1=masks_1, masks_2=masks_2)
+
+
 class PPOAcceleration:
     """只负责执行优化。由各个 PPO 在网络和优化器初始化完成后创建，不继承训练类。"""
 
@@ -178,7 +205,7 @@ class PPOAcceleration:
         self.agent = agent
         self.config = config
         # 老实验的 config.json 没有 use_speed，按未启用加速处理。
-        self.enabled = config.get('use_speed', False) and agent.device.type == 'cpu'
+        self.enabled = config.get('use_speed', False) and agent.rollout_device.type == 'cpu'
         self.configure_optimizer()
         self._model_key = self._backbone = None
         self._converters = {}  # 训练与评估的动作形状可能不同，分开校验并缓存。
@@ -192,7 +219,7 @@ class PPOAcceleration:
         if type(optim) is torch.optim.Adam:
             for group in optim.param_groups:
                 if 'fused' in group and not group.get('foreach'):
-                    group['fused'] = True if self.enabled else None
+                    group['fused'] = True if self.enabled and self.agent.device.type == 'cpu' else None
 
     def discounted_sum(self, terms, discounts):
         """逆序累积 y[t] = terms[t] + discounts[t] * y[t+1]，不改输入。"""
@@ -207,13 +234,13 @@ class PPOAcceleration:
         return result
 
     def _prepare_model(self):
-        actor = self.agent.P
+        actor = self.agent.rollout_model.P
         backbone = getattr(actor, 'backbone', None)
         # 优化器原位更新参数无需重建。换层、换参数对象、注册钩子则重新判断。
         modules = tuple((id(m), id(vars(m).get('forward')), bool(m._forward_hooks),
                          bool(m._forward_pre_hooks), bool(m._backward_hooks)) for m in actor.modules())
         n = self.config.get('num_envs', 1)
-        key = (id(self.agent.P_model), self.config['s_dim'], n, modules,
+        key = (id(self.agent.rollout_model), self.config['s_dim'], n, modules,
                tuple(id(p) for p in actor.parameters()))
         if key == self._model_key:
             return
@@ -275,7 +302,7 @@ class PPOAcceleration:
                 yield
             return
         with torch.inference_mode():
-            actor, policy = self.agent.P, self.agent.P_model
+            actor, policy = self.agent.rollout_model.P, self.agent.rollout_model
             self._prepare_model()
             convert = self._prepare_action(env_wrapper)
             self.optimizations.update(backbone=self._backbone is not None, env_action=convert is not None)

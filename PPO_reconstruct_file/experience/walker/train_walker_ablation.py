@@ -36,18 +36,18 @@ def measure(checkpoint, settings, seed, budget, terrains):
     import numpy as np
     import torch
     from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
-    from PPO2_utils import evaluate_fixed_seeds
+    from PPO2_utils import device_mode, evaluate_fixed_seeds
     from experience.walker.PPO2_walker import PPO
 
     cfg = json.loads(checkpoint.with_name("config.json").read_text(encoding="utf-8"))
+    cfg['device_mode'] = device_mode(cfg)
     assert (cfg['id'], cfg['seed'], cfg['num_iterations']) == (ENV, seed, budget)
     # 复用历史组前核对实际超参数，允许旧固定学习率批次缺少衰减表参数。
     for key, value in PPO_COBFIG['PPO'].items():
         if key == 'reference_lr_decay' and not settings['lr_decay']:
             continue
         assert cfg['PPO'][key] == (settings['ent_weight'] if key == 'ent_weight' else value), key
-    assert all(cfg[k] == PPO_COBFIG[k] for k in ('iteration_eval', 'normalize_obs', 'use_gpu', 'cpu_threads'))
-    assert not cfg['env_reproducible']
+    assert all(cfg[k] == PPO_COBFIG[k] for k in ('iteration_eval', 'device_mode', 'cpu_threads'))
     walker = {k: settings[k] for k in WALKER_ABLATION}
     if 'walker' in cfg:
         assert cfg['walker'] == walker

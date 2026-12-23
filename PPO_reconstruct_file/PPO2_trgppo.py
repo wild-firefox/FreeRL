@@ -13,6 +13,7 @@ from PPO2 import PPO as BasePPO
 import numpy as np
 from torch import nn
 import math
+from PPO2_utils import get_devices, make_rollout_model, prepare_update, sync_rollout_model
 from PPO2_utils import mlp, gymEnvWrapper
 from torch.distributions import Normal, Categorical
 
@@ -112,7 +113,7 @@ class PPO(BasePPO):
         self.global_seed(config['seed'])
         self.config = config
 
-        self.device = torch.device("cuda" if torch.cuda.is_available() and config.get('use_gpu', False) else "cpu")
+        self.rollout_device, self.device = get_devices(config)
         self.learn_iterations = 0
         self.max_reward = -float('inf')
         algo = config.get('algo', 'PPO').upper()
@@ -136,6 +137,7 @@ class PPO(BasePPO):
         self.V = self.P_model.V
         self.pi = self.P_model.pi
         self.value = self.P_model.value
+        self.rollout_model = make_rollout_model(self)
         
         ## 优化器
         # 优化器写成一个但是分别设置两个lr
@@ -331,6 +333,7 @@ class PPO(BasePPO):
         return (dim * log_ratio).exp().to(actions.dtype).split(1, dim=1)
 
     def PPO_learn(self,batch,last_value=None):
+        batch, last_value = prepare_update(self, batch, last_value)
         batch_states = batch['states'] # [batch, s_dim]
         batch_actions = batch['actions'] # [batch, a_dim] or [batch,1] for discrete
         rewards = batch['rewards']  # [batch, ]
@@ -338,8 +341,10 @@ class PPO(BasePPO):
         with torch.no_grad():
             value = self.value(batch_states).squeeze(-1)
             old_dist = self.pi(batch_states, return_dist=True)
-            # 区分离散/连续 计算旧log_prob
-            if self.config.get('discrete', False):
+            # 混合模式使用采样端的旧动作概率，完整分布仍供 KL 或裁剪边界计算。
+            if 'old_log_probs' in batch:
+                p_log_probs = batch['old_log_probs']
+            elif self.config.get('discrete', False):
                 # batch_actions 存的是 int 或 1D 张量，转换为 long
                 acts = batch_actions.view(-1).long()
                 p_log_probs = old_dist.log_prob(acts).unsqueeze(-1)  # [batch,1]
@@ -426,6 +431,7 @@ class PPO(BasePPO):
                 self.optim.step()
 
         self.learn_iterations += 1
+        sync_rollout_model(self)
 
     
 
@@ -451,8 +457,7 @@ if __name__ == "__main__":
     直接专用终端运行
     FreeRL> python GAIL_file/PPO2.py
     '''
-    if not PPO_COBFIG['use_gpu']:
-        torch.set_num_threads(PPO_COBFIG['cpu_threads'])
+    torch.set_num_threads(PPO_COBFIG['cpu_threads'])
 
     
 

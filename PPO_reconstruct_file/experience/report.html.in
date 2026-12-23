@@ -1,0 +1,218 @@
+<!doctype html>
+<!-- 由 experience/build_reports.py 根据 README 和 CSV 生成。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@@title@@ · FreeRL</title>
+<style>
+:root{--ink:#102e3f;--teal:#007365;--line:#d9e5e8;--muted:#4e6878;--amber:#ae4726}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f8f8;color:var(--ink);font:16px/1.75 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--teal);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:3px solid #168ac6;outline-offset:3px}
+nav,main,footer{width:min(1180px,92%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+nav,.logo,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+nav{min-height:70px;font-size:15px;font-weight:600}
+nav a,aside a{color:var(--ink)}
+.logo{font-size:24px;gap:9px;margin-right:auto;letter-spacing:-.7px}
+h1,h2,h3,h4,p{margin:0}
+h1,h2,h3{line-height:1.4}
+h1{font-size:clamp(26px,3vw,39px);letter-spacing:-.04em;margin:8px 0 12px;text-wrap:balance}
+h2{font-size:24px}h3{font-size:20px;margin:28px 0 12px}
+.hero{display:grid;grid-template-columns:1fr auto;gap:6%;align-items:center;padding:32px 4%;background:#102e3f;color:white;border-radius:20px;margin:28px 0 20px}
+.kicker{font-size:13px;letter-spacing:2px;color:#57dfbf;font-weight:700}
+.hero p{font-size:15px;color:#dae8ed;max-width:48em}
+.hero code{color:white;background:#295465}
+.hero p strong{color:white}
+.stat{padding:0 28px 0 48px;border-left:1px solid #466374;color:#d2e5eb;font-size:14px}
+.stat b{display:block;color:#57dfbf;font-size:32px;letter-spacing:-.03em}
+.panel,article section{background:white;border:1px solid var(--line);border-radius:16px;padding:26px 3%;margin-bottom:18px}
+.row{flex-wrap:wrap}
+.row a,small,.muted,.controls,footer{font-size:14px}
+small,.muted,.controls,footer{color:var(--muted)}
+.controls{display:flex;gap:18px;align-items:end;margin:16px 0;flex-wrap:wrap}
+select,button{display:block;background:white;font:600 15px "Segoe UI","Microsoft YaHei",sans-serif;border:1px solid #bdcfd6;border-radius:8px;height:42px;padding:0 12px;color:var(--ink);cursor:pointer;margin-top:4px}
+select{min-width:152px;padding-right:24px}
+button{color:var(--teal)}
+select:hover,button:hover{border-color:var(--teal)}
+#verdict{padding:11px 16px;border-radius:8px;background:#eaf8f4;color:#06594e;margin:14px 0;font-weight:600}
+#chart{font-size:15px;display:grid;gap:8px}
+.track{height:16px;display:flex;background:#eef3f5;overflow:hidden;border-radius:4px;position:relative}
+.track i{display:block;background:#2775ae}
+.track i+ i{background:#00957e}
+.bar{display:grid;grid-template-columns:80px 1fr 114px;gap:14px;align-items:center}
+.bar strong,.pair strong,.pair span:not(:first-child){text-align:right}
+.pair{display:grid;grid-template-columns:62px 100px 100px 1fr 95px;gap:14px;align-items:center}
+.axis{text-align:center;white-space:nowrap}
+.pair .track:after{content:"";position:absolute;left:50%;width:1px;background:#6e8794;inset-block:0}
+.pair .track i{position:absolute;height:100%;background:#00957e}
+.pair .down i{background:#d37949}
+.down{color:var(--amber)}.up{color:var(--teal)}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.tags span{padding:3px 10px;background:#eff4f7;border-radius:6px;font-size:14px}
+.report{display:grid;grid-template-columns:200px minmax(0,1fr);gap:26px;margin:26px 0}
+aside{align-self:start;position:sticky;top:20px;font-size:15px}
+aside a{display:block;padding:6px 10px;border-radius:6px}
+aside a:hover{background:#def0eb;text-decoration:none}
+aside b{display:block;font-size:13px;color:var(--muted);letter-spacing:2px;padding:0 10px 8px}
+article section{padding:30px 4%;scroll-margin:16px;overflow-wrap:anywhere}
+article h2{border-bottom:1px solid var(--line);padding-bottom:14px}
+article p,article li{margin:14px 0}
+article ul,article ol{padding-left:1.4em}
+article a:not(.plot){border-bottom:1px solid #a8d4cf}
+article a[id]{display:block;scroll-margin:18px;border:0!important}
+.plot{cursor:zoom-in}
+img{display:block;width:100%;height:auto}
+code,pre{font:.93em/1.65 Consolas,"Microsoft YaHei",monospace}
+code{color:#006659;background:#eaf5f3;padding:2px 4px;border-radius:4px}
+pre{overflow:auto;padding:16px 18px;background:#163444;color:#f0f7f9;border-radius:10px}
+pre code{background:none;color:inherit;font-size:inherit;padding:0}
+.scroll{overflow:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.65}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #e4ecee;vertical-align:top;min-width:76px}
+th{background:#eaf3f4;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr:nth-child(even){background:#f8fbfb}
+tr:hover td{background:#edf8f5}
+td:first-child{font-weight:600;min-width:106px}
+td code{overflow-wrap:normal}
+footer{border-top:1px solid var(--line);padding:22px 0 40px}
+@media(max-width:940px){
+ .report{display:block;margin-top:16px}
+ aside{position:static;display:flex;flex-wrap:wrap;margin-bottom:14px}
+ aside b{display:none}
+ .stat{padding:0 0 0 20px}
+ .stat b{font-size:25px}
+ .controls{gap:12px}
+}
+@media(max-width:680px){
+ body{font-size:15px}
+ nav{font-size:14px;min-height:58px}
+ nav a:nth-child(2){display:none}
+ .logo{font-size:21px}
+ .hero{display:block;margin:14px 0;padding:20px 18px;border-radius:14px}
+ .hero p{font-size:14px}
+ .stat{padding:12px 0 0;border:none}
+ .stat b{display:inline-block;margin-right:10px;font-size:21px}
+ .stat{font-size:13px}
+ .axis{font-size:0}.axis:after{content:"−  0  +";font-size:12px}
+ h2{font-size:21px}h3{font-size:18px}
+ .panel,article section{padding:18px 14px}
+ .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ select{width:100%;min-width:0;font-size:14px;padding:0 4px}
+ .wide{grid-column:1/-1}
+ .row{gap:6px}
+ .bar{grid-template-columns:46px 1fr 84px;gap:5px}
+ .pair{grid-template-columns:34px 55px 55px 1fr 57px;gap:4px}
+ #chart,.muted,small,aside,.tags span{font-size:12px}
+ #verdict{font-size:14px;padding:10px}
+ aside a{padding:5px}
+ article table{min-width:580px}
+}
+@media(max-width:365px){.pair{grid-template-columns:30px 49px 49px 1fr 50px;gap:2px}#chart{font-size:11px}}
+</style>
+</head>
+<body id="top">
+<header><nav aria-label="主导航">
+<a class="logo" href="../../../index.html"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#47c8ac"/><path d="M6 22 L13 13 L18 17 L26 7 M6 26 H26" stroke="#102f36" stroke-width="2.5" fill="none"/><circle cx="26" cy="7" r="2.5" fill="#102f36"/></svg>FreeRL</a>
+<a href="README.md">README ↗</a><a href="../../../index.html#experiments">← 实验目录</a>
+</nav></header>
+<main>
+<div class="hero">
+<div>
+<div class="kicker"><!--speed-->工程加速　 /　 CPU · 单环境<!--end--><!--walker-->训练与评估　 /　 12 组配对消融<!--end--></div>
+<h1><!--speed-->@@title@@<!--end--><!--walker--><span style="white-space:nowrap">BipedalWalker-v3</span> 的 PPO 消融实验<!--end--></h1>@@intro@@
+</div>
+<div class="stat"><!--speed--><b>30 / 30</b>首批配对检查一致<!--end--><!--walker--><b>288.23 ± 7.39</b>P4 固定地形回报<!--end--></div>
+</div>
+<section class="panel" id="explore" hidden>
+<div class="row"><h2><!--speed-->每次迭代省在哪里？<!--end--><!--walker-->同种子配对比较<!--end--></h2><a download href="@@csv@@">↓ 下载数据 CSV</a></div>
+<div class="controls">
+<!--speed-->
+<label class="wide">环境<select id="env"></select></label>
+<label>训练种子<select id="seed"><option value="">全部种子</option></select></label>
+<label>计时范围<select id="stage"><option value="all">采样与更新</option><option value="roll">仅采样</option><option value="update">仅更新</option></select></label>
+<!--end-->
+<!--walker-->
+<label>对照组<select id="base"></select></label>
+<label>实验组<select id="trial"></select></label>
+<label>评估读数<select id="metric"><option value="fixed30">固定 30 个地形</option><option value="last50">末 50 次均值</option><option value="last">末次单回合</option></select></label>
+<button id="swap" type="button">交换两组 ⇄</button>
+<!--end-->
+</div>
+<div id="tags" class="tags"></div>
+<div id="chart"></div>
+<p id="verdict" aria-live="polite"></p>
+<div class="muted" id="note"></div>
+</section>
+<div class="report">
+<aside aria-label="文章目录"><b>阅读目录</b>@@toc@@</aside>
+<article>@@chapters@@</article>
+</div>
+</main>
+<footer><a href="../device_benchmark/index.html">CPU、GPU 与混合训练 ↗</a><a href="#top">返回顶部 ↑</a></footer>
+<script>
+const rows=@@data@@;
+const $=id=>document.getElementById(id);
+const avg=values=>values.reduce((s,v)=>s+v,0)/values.length;
+const fmt=x=>x.toFixed(2);
+const signed=x=>(x>0?'+':'')+fmt(x);
+function options(id,key,display=x=>x){
+  for(const value of new Set(rows.map(row=>row[key]))) $(id).add(new Option(display(value),value));
+}
+<!--speed-->
+options('env','env');
+options('seed','seed',s=>'seed '+s);
+function draw(){
+  const subset=rows.filter(r=>r.env===$('env').value&&(!$('seed').value||r.seed===$('seed').value));
+  const stage=$('stage').value;
+  const value=(r,p,k)=>stage==='all'||stage===k?Number(r[p+'_'+k+'_ms']):0;
+  const total=(r,p)=>value(r,p,'roll')+value(r,p,'update');
+  const items=['off','on'].map(p=>({
+    name:p==='off'?'关闭':'开启',
+    roll:avg(subset.map(r=>value(r,p,'roll'))),update:avg(subset.map(r=>value(r,p,'update'))),
+    sum:avg(subset.map(r=>total(r,p)))
+  }));
+  const [off,on]=items, max=Math.max(off.sum,on.sum);
+  $('tags').innerHTML=[['roll','采样','#2775ae'],['update','更新','#007365']].filter(([k])=>stage==='all'||stage===k).map(([k,title,color])=>
+    '<span style="color:'+color+'">■ '+title+'　'+fmt(off[k])+' → '+fmt(on[k])+' ms</span>').join('');
+  $('chart').innerHTML=items.map(x=>'<div class="bar"><b>'+x.name+'</b><div class="track"><i style="width:'+100*x.roll/max+'%"></i><i style="width:'+100*x.update/max+'%"></i></div><strong>'+fmt(x.sum)+' ms</strong></div>').join('');
+  const saved=off.sum-on.sum;
+  const wins=subset.filter(r=>total(r,'on')<total(r,'off')).length;
+  $('verdict').textContent='开启后平均'+(saved>=0?'节省 ':'增加 ')+fmt(Math.abs(saved))+' ms（'+Math.abs(saved/off.sum*100).toFixed(1)+'%） · '+wins+' / '+subset.length+' 对用时更短';
+  $('note').textContent='每个种子交换顺序测两对，图中为所选记录的均值。每批 2,048 步，48 次梯度更新。评估和保存另计。';
+}
+<!--end-->
+<!--walker-->
+const label=x=>x==='P4_entropy_0001'?'P4 + 熵 0.001':x;
+options('base','group',label);options('trial','group',label);
+$('base').value='P2';$('trial').value='P4';
+$('swap').onclick=()=>{const v=$('trial').value;$('trial').value=$('base').value;$('base').value=v;draw()};
+const fields=[
+ ['lr_decay','学习率',x=>x==='True'?'衰减':'固定'],['ent_weight','熵系数',Number],
+ ['tanh_mean','均值',x=>x==='True'?'tanh':'线性'],['tanh_action','执行',x=>x==='True'?'tanh':'clip'],
+ ['num_envs','采样',x=>x+' × '+2048/x],['gae_segment_steps','额外切段',x=>x||'无']
+];
+function draw(){
+  const metric=$('metric').value;
+  const get=id=>rows.filter(r=>r.group===$(id).value).sort((a,b)=>a.seed-b.seed);
+  const a=get('base'), b=get('trial');
+  const diff=a.map((r,i)=>Number(b[i][metric])-Number(r[metric]));
+  const range=Math.max(1,...diff.map(Math.abs));
+  const fieldsChanged=fields.filter(([key])=>a[0][key]!==b[0][key]);
+  $('tags').innerHTML=fieldsChanged.map(([key,title,display])=>'<span>'+title+'　'+display(a[0][key])+' → '+display(b[0][key])+'</span>').join('')||'<span>两组配置相同</span>';
+  $('chart').innerHTML='<div class="pair muted"><span>种子</span><span>对照组</span><span>实验组</span><div class="axis">← 下降　0　上升 →</div><span>回报差</span></div>'+
+    diff.map((d,i)=>'<div class="pair"><span>'+a[i].seed+'</span><span>'+fmt(+a[i][metric])+'</span><span>'+fmt(+b[i][metric])+'</span><div class="track '+(d<0?'down':'')+'"><i style="left:'+(50+50*Math.min(0,d)/range)+'%;width:'+50*Math.abs(d)/range+'%"></i></div><strong class="'+(d<0?'down':'up')+'">'+signed(d)+'</strong></div>').join('');
+  const summary=data=>{const v=data.map(x=>+x[metric]),m=avg(v);return label(data[0].group)+'　'+fmt(m)+' ± '+fmt(Math.sqrt(v.reduce((s,x)=>s+(x-m)**2,0)/(v.length-1)))};
+  $('verdict').textContent=summary(a)+'　→　'+summary(b)+'　·　均差 '+signed(avg(diff))+'　·　'+diff.filter(x=>x>0).length+' 胜 '+diff.filter(x=>x===0).length+' 平 '+diff.filter(x=>x<0).length+' 负';
+  $('note').textContent='回报差按实验组减对照组计算，横条以零为中心。汇总采用五个种子的均值 ± 样本标准差。'+(metric==='fixed30'?'每个种子在相同的 30 个地形上复评。':'在线评估地形随回合变化，适合观察训练趋势。');
+}
+<!--end-->
+for(const input of document.querySelectorAll('select')) input.onchange=draw;
+draw();$('explore').hidden=false;
+</script>
+</body>
+</html>

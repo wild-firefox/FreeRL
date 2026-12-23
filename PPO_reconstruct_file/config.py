@@ -40,20 +40,26 @@ PPO_COBFIG = {
     'log_dir': f'logs/{run_id}',
     'algo': algo, 
     'seed': 100,#42,
-    'env_reproducible': False, # True 时一直是环境的一个种子固定跑 False 则是一个环境的种子生成器跑，均可复现
     'collect_eval_data': True,
     'squash_gaussian_action': True,  # P4：线性高斯均值，执行动作时 tanh；离散动作忽略此项
     'final_eval_seeds': FINAL_EVAL_SEEDS,
     'iteration_eval': {'interval': 1},  # 按迭代训练时，每完成几次 PPO_learn 做一次评估
+    # 恢复路径仅用于单个实验。批量训练按各自的日志目录保存，避免多个种子共用断点。
+    'checkpoint': {
+        'enabled': True,      # 完整保存训练与在线评估现场。关闭后仍保留 best、final 权重
+        'interval': 50,       # 第 1 次、每 50 次更新和达到目标迭代数时，覆盖同一份 latest
+        'resume_path': None,  # 已有 model_latest.pth 或 team_latest.pth，预算按累计更新次数计算
+    },
 
-    'use_gpu': False,
+    # cpu 全程 CPU；cuda 采样推理和更新都用 GPU；hybrid 在 CPU 采样、评估，在 GPU 更新。
+    # 环境本身仍在 CPU 运行。选择 cuda 或 hybrid 时必须有可用的 CUDA 设备。
+    'device_mode': 'cpu',
     'cpu_threads': 1,  # 每个 CPU 训练进程内的 PyTorch 计算线程数
 
     # 一个任务只训练一个策略。num_envs 控制每个策略的采样环境数，与并发任务数 TRAIN_WORKERS 无关。
     'num_envs': 1,    # 按迭代训练可改成 8，每个环境采 horizon / 8 步
     'use_speed': True,  # 普通 PPO 和 Trick PPO 共用 CPU 加速，False 只关闭加速，保留算法和 Trick
 
-    'normalize_obs': False, # 是否归一化obs 到[-1,1]，如果环境obs空间有inf边界，建议设置为False
     # pendulum
     # 's_dim': 3,
     # 'a_dim': 1,
@@ -75,7 +81,7 @@ PPO_COBFIG = {
     },
     'PPO': {
         ## liner
-        'policy_mlp_dim': 128,
+        'policy_mlp_dim': 128,  # 每层宽度。主 PPO、Trick 和 TCN 也可用 policy_mlp_layers 指定隐藏层数，默认 2
         'activation':'ReLU', # ReLU, Leakyrelu, Elu, Swish
         'dropout':0.0, #0.01,
         'layernorm':False,
@@ -119,6 +125,7 @@ PPO_COBFIG = {
 
 # 独立算法和历史 Walker 消融的起始配置（A 组）。
 LEGACY_PPO_CONFIG = deepcopy(PPO_COBFIG)
+LEGACY_PPO_CONFIG.pop('checkpoint')  # 旧算法仍沿用原来的权重保存方式
 LEGACY_PPO_CONFIG.update(num_envs=1, use_speed=False)  # 历史实验保留各自的采样与更新实现
 LEGACY_PPO_CONFIG['PPO']['ent_weight'] = 0.01
 LEGACY_PPO_CONFIG['squash_gaussian_action'] = False

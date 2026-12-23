@@ -1,11 +1,14 @@
 """重画 Walker 的 12 组配对消融图。输入为已完成批次的协议、模型配置、结果和 TensorBoard 事件。"""
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 from plot_walker_ablation import clean, plt, read_batch, read_run
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))
+from PPO2_utils import device_mode
 BASE = HERE / 'logs' / 'walker_5seeds_20261203-161237-469065'
 EXTRA = HERE / 'logs' / 'walker_p4_entropy_0001_20261204-123922'
 ENT = 'P4_entropy_0001'
@@ -33,7 +36,7 @@ def load_runs():
         assert job['settings'] == settings[g] and minutes > 0
         cfg = json.loads(Path(job['checkpoint']).with_name('config.json').read_text(encoding='utf-8'))
         assert cfg['seed'] == s and cfg['num_iterations'] == 2000 and cfg['id'] == 'BipedalWalker-v3'
-        assert not cfg['normalize_obs'] and not cfg['use_gpu'] and cfg['cpu_threads'] == 1
+        assert device_mode(cfg) == 'cpu' and cfg['cpu_threads'] == 1
         assert cfg['iteration_eval']['interval'] == cfg['PPO']['eval_episodes'] == 1
     return settings, runs
 

@@ -2,9 +2,15 @@
 
 我希望像 TD3 的作者那样，写出简单易懂的深度强化学习代码。项目名 FreeRL 的灵感来自 Easy RL 和 ElegantRL（from easy to elegant）。其中的 free 也表达了一个愿望，希望大家能自由地把这些实现移植到自己的项目里。
 
-[库的设计思路](https://blog.csdn.net/weixin_56760882/article/details/142176797) · [作者博客](https://blog.csdn.net/weixin_56760882) · [FreeRL_for_play](https://github.com/wild-firefox/FreeRL_for_play)
+**[FreeRL 在线实验目录 ↗](https://wild-firefox.github.io/FreeRL/)** · [库的设计思路](https://blog.csdn.net/weixin_56760882/article/details/142176797) · [作者博客](https://blog.csdn.net/weixin_56760882) · [FreeRL_for_play](https://github.com/wild-firefox/FreeRL_for_play)
 
 ## 实验报告
+
+| 在线报告 | 可以交互查看的内容 |
+|---|---|
+| [BipedalWalker 消融实验](https://wild-firefox.github.io/FreeRL/PPO_reconstruct_file/experience/walker/) | 从 12 种配置中任选两组，比较 5 个训练种子的回报差，切换末次、末 50 次和固定 30 个地形的评估结果。 |
+| [单环境 PPO 加速](https://wild-firefox.github.io/FreeRL/PPO_reconstruct_file/experience/speed/) | 按环境和种子拆分采样与更新耗时，查看打开加速后省了多少时间、如何检查结果一致性。 |
+| [CPU、GPU 与混合训练](https://wild-firefox.github.io/FreeRL/PPO_reconstruct_file/experience/device_benchmark/) | 在 8 个环境、39 组配置中比较设备选择，查看网络规模对训练耗时和显存占用的影响。 |
 
 ### [从环境特征选择 PPO 参数与训练技巧](https://wild-firefox.github.io/FreeRL/PPO_reconstruct_file/experience/trick/)
 

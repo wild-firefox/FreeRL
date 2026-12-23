@@ -21,7 +21,7 @@ def verify(seed, runs):
         for r in runs:
             cfg = obj(ROOT / r['path'] / 'config.json')
             assert cfg['seed'] == seed and cfg['id'] == NAMES['grid']
-            assert not cfg['env_reproducible'] and cfg['iteration_eval']['interval'] == 1
+            assert cfg['iteration_eval']['interval'] == 1
             assert cfg['PPO']['eval_episodes'] == 1 and cfg['PPO']['horizon'] == 2048
             assert cfg['final_eval_seeds'] == fixed_seeds and r['done']
         updates, = {len(r['y']) for r in runs}

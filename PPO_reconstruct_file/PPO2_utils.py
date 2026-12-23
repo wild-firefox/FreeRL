@@ -1,8 +1,17 @@
+# 先加载配置中的 OpenMP 等待策略，再导入 PyTorch。
+if __package__:
+    from .config import VEC_SEED_STRIDE
+else:
+    from config import VEC_SEED_STRIDE
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+import copy
 import random
+import json
+from pathlib import Path
 from collections import namedtuple
 from contextlib import contextmanager, ExitStack
 
@@ -10,6 +19,124 @@ import numpy as np
 import gymnasium as gym
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 from torch.utils.tensorboard import SummaryWriter
+
+
+def device_mode(config):
+    """读取历史配置时才使用旧的布尔开关。新实验只保存 device_mode。"""
+    mode = config.get('device_mode', 'cuda' if config.get('use_gpu') else 'cpu')
+    if mode not in ('cpu', 'cuda', 'hybrid'):
+        raise ValueError(f"device_mode 必须是 cpu、cuda 或 hybrid，收到 {mode!r}")
+    return mode
+
+
+def get_devices(config):
+    """依次返回采样与评估设备、学习设备。显式请求 GPU 时不静默改用 CPU。"""
+    mode = device_mode(config)
+    if mode != 'cpu' and not torch.cuda.is_available():
+        raise RuntimeError(f"device_mode={mode} 需要 CUDA，当前不可用，请检查环境或选择 cpu")
+    return (torch.device('cuda' if mode == 'cuda' else 'cpu'),
+            torch.device('cpu' if mode == 'cpu' else 'cuda'))
+
+
+def make_rollout_model(agent):
+    """同设备复用模型。混合模式只有学习端持有优化器，采样端复用同一份配置。"""
+    if agent.rollout_device == agent.device:
+        return agent.P_model
+    if agent.config['PPO'].get('dropout', 0):
+        raise ValueError('混合模式需要确定性前向，旧动作概率不能用随机 Dropout 重算')
+    model = copy.deepcopy(agent.P_model, {id(agent.config): agent.config})
+    return model.to(agent.rollout_device).requires_grad_(False)
+
+
+def rollout_policy(agent):
+    """同设备时保留算法对 pi 和 value 的定制，异设备时走采样副本。"""
+    return agent if agent.rollout_model is agent.P_model else agent.rollout_model
+
+
+@torch.no_grad()
+def sync_rollout_model(agent):
+    """更新或载入权重后调用，下一段采样和评估立即使用最新参数。"""
+    if agent.rollout_model is not agent.P_model:
+        agent.rollout_model.load_state_dict(agent.P_model.state_dict())
+        agent.rollout_model.P.train(agent.P.training)
+        agent.rollout_model.V.train(agent.V.training)
+
+
+@torch.no_grad()
+def sync_rollout_buffers(agent):
+    """把采样端积累的运行统计量送回学习模型，保留学习端参数及优化器。"""
+    for dst, src in zip(agent.P_model.buffers(), agent.rollout_model.buffers(), strict=True):
+        dst.copy_(src)
+
+
+def move_batch(batch, device):
+    """整批移动张量，非张量字段保留原类型。"""
+    return {k: v.to(device) if torch.is_tensor(v) else v for k, v in batch.items()}
+
+
+@torch.no_grad()
+def prepare_update(agent, batch, last_value):
+    """在批次边界传输数据。CPU 采样时累积的 ObsRMS / RewardRMS 要随批次带回。"""
+    if agent.rollout_model is agent.P_model:
+        return batch, last_value
+    sync_rollout_buffers(agent)
+    # P4 用采样端的权重和原始输入整批重算分母，避免把 GPU 前向结果当作行为概率。
+    if 'old_log_probs' not in batch:
+        dist = agent.rollout_model.pi(batch['states'], return_dist=True)
+        actions = batch['actions']
+        if hasattr(agent, 'action_log_prob'):
+            old_log_probs = agent.action_log_prob(dist, actions)
+        elif agent.config['discrete']:
+            old_log_probs = dist.log_prob(actions.view(-1).long()).unsqueeze(-1)
+        else:
+            old_log_probs = dist.log_prob(actions).sum(dim=-1, keepdim=True)
+        batch = dict(batch, old_log_probs=old_log_probs)
+    if last_value is not None:
+        last_value = last_value.to(agent.device)
+    return move_batch(batch, agent.device), last_value
+
+
+def checkpoint_interval(config):
+    options = config.get('checkpoint', {})
+    if not options.get('enabled'):
+        if options.get('resume_path'):
+            raise ValueError('设置 resume_path 时请开启 checkpoint.enabled')
+        return 0
+    interval = options.get('interval')
+    if type(interval) is not int or interval <= 0:
+        raise ValueError('checkpoint.interval 必须是正整数')
+    if options.get('resume_path'):
+        options['resume_path'] = str(options['resume_path'])
+    return interval
+
+
+def validate_resume(config, saved, completed, *, allow_cpu_to_hybrid=False):
+    """默认保持原设备；显式迁移仅允许保留 CPU 采样、改用 GPU 更新。"""
+    if not config.get('checkpoint', {}).get('enabled'):
+        raise ValueError('完整恢复需要开启 checkpoint.enabled')
+    keys = ('id', 'seed', 'algo', 'PPO', 'tricks', 'multi', 'variant', 'preset',
+            'use_speed', 'cpu_threads', 'num_envs',
+            'iteration_eval', 'squash_gaussian_action', 'seaquest_frame_size', 'final_eval_seeds')
+    different = [key for key in keys if json.dumps(config.get(key), sort_keys=True) !=
+                 json.dumps(saved.get(key), sort_keys=True)]
+    transition = (device_mode(saved), device_mode(config))
+    if transition[0] != transition[1] and not (allow_cpu_to_hybrid and transition == ('cpu', 'hybrid')):
+        different.append('device_mode')
+    if different:
+        raise ValueError(f'续训配置不匹配 {different}')
+    budget = config.get('num_iterations')
+    if (budget is None) != (saved.get('num_iterations') is None) or (budget is not None and budget < completed):
+        raise ValueError('续训预算类型改变，或目标小于已完成的更新次数')
+    if config.get('tricks', {}).get('linear_lr') and budget != saved['num_iterations']:
+        raise ValueError('LinearLR 只能按原定总预算恢复，更改终点会改变整条学习率曲线')
+
+
+def atomic_torch_save(data, path):
+    """在同目录写完再替换，写入中断不会破坏上一次成功的断点。"""
+    path = Path(path)
+    tmp = path.with_suffix(path.suffix + '.tmp')
+    torch.save(data, tmp)
+    tmp.replace(path)
 
 
 @contextmanager
@@ -53,6 +180,9 @@ def online_eval_env(config, eval_env_wrapper=None, make_eval_env=None):
 @torch.inference_mode()
 def evaluate_fixed_seeds(agent, config, seeds, *, make_eval_env=None):
     """对已加载的策略，每个指定种子创建一个环境并确定性评估一回合。"""
+    # 复评脚本可能直接装载了 final 的 Actor 权重。
+    if hasattr(agent, 'rollout_model'):
+        sync_rollout_model(agent)
     returns = []
     for seed in seeds:
         env = gym.make(config['id']) if make_eval_env is None else make_eval_env(config)
@@ -116,6 +246,14 @@ class NormedLinear(nn.Linear):
                f"act={self.act.__class__.__name__})"
 
 
+def policy_hidden_dims(config):
+    """P4 默认的 Actor 和 Critic 各有两个等宽隐藏层。层数扫描时可单独指定深度。"""
+    depth = config['PPO'].get('policy_mlp_layers', 2)
+    if type(depth) is not int or depth < 1:
+        raise ValueError('policy_mlp_layers 需要正整数')
+    return [config['PPO']['policy_mlp_dim']] * depth
+
+
 def mlp(in_dim, mlp_dims, out_dim, act=None ,out_act=None, dropout=0., layernorm=True):
     """
 	Basic building block of TD-MPC2.
@@ -165,35 +303,11 @@ class gymEnvWrapper:
     def __init__(self, env, config):
         self.env = env
         self.config = config
-        # 通过 @reproducible.setter 装饰器触发 setter 逻辑
-        self.reproducible = config['env_reproducible']
-        self.device = torch.device("cuda" if torch.cuda.is_available() and config.get('use_gpu', False) else "cpu")
-
-    @property
-    def reproducible(self):
-        """获取可复现性状态"""
-        return self._reproducible
-
-    @reproducible.setter
-    def reproducible(self, value: bool):
-        """
-        设置可复现性状态。
-        当这个属性被赋值时，此方法会自动被调用。
-        """
-        self._reproducible = value
-        self.seed = self.config['seed'] if self._reproducible else None
-        #print(f"Environment reproducibility set to {self._reproducible}. Seed is now: {self.seed}")
-
+        self.seed = None  # 训练和在线评估沿用环境的随机序列，仅固定种子复评会指定 seed。
+        self.device, _ = get_devices(config)
 
     def reset(self):
         state = self.env.reset(seed=self.seed)[0]
-        if self.config['normalize_obs']:
-            # 归一state 到[-1,1]：处理 inf 边界
-            low = self.env.observation_space.low
-            high = self.env.observation_space.high
-            if not (np.any(np.isinf(low)) or np.any(np.isinf(high))):
-                state = 2 * (state - low) / (high - low) - 1
-            
         return torch.as_tensor(state, dtype=torch.float32).to(self.device)
 
     def to_env_action(self, action):
@@ -214,13 +328,6 @@ class gymEnvWrapper:
 
             info['terminate'] = torch.as_tensor(terminate, dtype=torch.float32).to(self.device)
 
-            if self.config['normalize_obs']:
-                # 归一state 到[-1,1]：处理 inf 边界
-                low = self.env.observation_space.low
-                high = self.env.observation_space.high
-                if not (np.any(np.isinf(low)) or np.any(np.isinf(high))):
-                    next_state = 2 * (next_state - low) / (high - low) - 1
-                
             return (torch.as_tensor(next_state, dtype=torch.float32).to(self.device),
                     torch.as_tensor(reward, dtype=torch.float32).to(self.device),
                     torch.as_tensor(done, dtype=torch.float32).to(self.device),
@@ -233,20 +340,19 @@ class VectorEnv:
 
     def __init__(self, config, make_env, *, num_envs=None):
         from functools import partial
-        from config import VEC_SEED_STRIDE
 
         n = config['num_envs'] if num_envs is None else num_envs
         self.num_envs = n
         if type(n) is not int or n < 2 or config['PPO']['horizon'] % n:
             raise ValueError('horizon must be divisible by the number of environments')
-        if config['env_reproducible']:
-            raise ValueError('VecEnv requires env_reproducible=False to continue each reset sequence')
         self.seeds = [config['seed'] + VEC_SEED_STRIDE * i for i in range(n)]
         config['env_seeds'] = self.seeds
-        self.device = torch.device('cuda' if config.get('use_gpu') and torch.cuda.is_available() else 'cpu')
-        self.normalize = config['normalize_obs']
+        self.device, _ = get_devices(config)
         # 绑定顶层函数的参数，Windows 的向量环境子进程可以直接调用。
         factory = partial(gym.make, config['id']) if make_env is None else partial(make_env, config)
+        if config.get('checkpoint', {}).get('enabled'):
+            from env_checkpoint import make_checkpoint_env
+            factory = partial(make_checkpoint_env, factory)
         # 每一步等待全部环境。SAME_STEP 能保证每次 step 都产生 n 个有效样本。
         self.env = gym.vector.AsyncVectorEnv(
             [factory] * n, context='spawn', shared_memory=True,
@@ -261,10 +367,6 @@ class VectorEnv:
         self.env.reset(seed=self.seeds)
 
     def observation(self, obs):
-        if self.normalize:
-            space = self.env.single_observation_space
-            if np.isfinite(space.low).all() and np.isfinite(space.high).all():
-                obs = 2 * (obs - space.low) / (space.high - space.low) - 1
         return torch.as_tensor(obs, dtype=torch.float32, device=self.device)
 
     def reset(self):

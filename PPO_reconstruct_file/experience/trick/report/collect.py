@@ -11,6 +11,8 @@ import numpy as np
 from tensorboard.backend.event_processing.event_file_loader import LegacyEventFileLoader
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT.parents[1]))
+from PPO2_utils import device_mode
 LOG = ROOT/'logs'
 DATA = ROOT/'data'
 FIG = ROOT/'figures'
@@ -101,7 +103,7 @@ def moments(rows):
 def parse_run(folder,env,algo,seed):
     c=obj(folder/'config.json')
     assert c['seed']==seed and c['id']==NAMES[env] and c['iteration_eval']['interval']==1
-    assert not c['use_gpu'] and c['cpu_threads']==1 and c['PPO']['eval_episodes']==1
+    assert device_mode(c) == 'cpu' and c['cpu_threads']==1 and c['PPO']['eval_episodes']==1
     n=c['num_iterations']
     assert c['PPO']['horizon']==2048
     file=folder/'ppo_metrics.json'
@@ -231,7 +233,7 @@ def effective_config(cfg):
     assert cfg['num_iterations'] is not None
     return {**cfg['PPO'], 'episode_eval_interval':cfg['PPO']['eval_interval'],
             'eval_interval':cfg['iteration_eval']['interval'], 'num_iterations':cfg['num_iterations'],
-            'use_gpu':cfg['use_gpu'], 'cpu_threads':cfg['cpu_threads'],
+            'use_gpu':device_mode(cfg) != 'cpu', 'cpu_threads':cfg['cpu_threads'],
             'state_dim':cfg['s_dim'], 'action_dim':cfg['a_dim']}
 
 
@@ -265,8 +267,9 @@ def collect():
             path, = (SEA_CNN_ADDED / '5M' / NAMES['sea'] / f'seed_{seed}/CNN84').glob('*/ppo_metrics.json')
             cfg = obj(path.with_name('config.json'))
             for key in ('PPO','tricks','num_iterations','seaquest_frame_size','s_dim','a_dim',
-                        'normalize_obs','final_eval_seeds','iteration_eval','cpu_threads','use_gpu'):
+                        'final_eval_seeds','iteration_eval','cpu_threads'):
                 assert cfg[key] == ref[key], (path, key)
+            assert device_mode(cfg) == device_mode(ref)
             assert cfg['algo'] == 'CNN84' and obj(path)['algorithm'] == 'CNN84'
             add(path.parent, 'sea', 'CNN84', seed)
     # 只读各批新增的训练目录，计划中复用的模型已经由上面的循环收录。
@@ -293,7 +296,7 @@ def collect():
             if env=='grid':
                 assert cfg['env_seeds']==[seed] and cfg['num_envs']==1 and not cfg['use_speed']
                 assert cfg['algo']==algo and cfg['diagnostics']==base.get('diagnostics',False)
-                assert all(cfg[k]==base[k] for k in ('env_reproducible','normalize_obs','s_dim','a_dim'))
+                assert all(cfg[k]==base[k] for k in ('s_dim','a_dim'))
             add(path.parent,env,algo,seed)
     # 仅收录指定正式批次。追加的种子与前三个种子的模型都在同一目录树中。
     for env, name in NAMES.items():
@@ -307,7 +310,7 @@ def collect():
             assert cfg['tricks']['num_envs'] == 8
             assert cfg['env_seeds'] == [seed + 10_000*i for i in range(8)]
             for key in ('PPO', 'iteration_eval', 'num_iterations', 's_dim', 'a_dim',
-                        'env_reproducible', 'normalize_obs', 'squash_gaussian_action', 'seaquest_frame_size'):
+                        'squash_gaussian_action', 'seaquest_frame_size'):
                 assert cfg.get(key) == ref.get(key), (file, key)
             add(file.parent, env, 'VecEnv', seed)
     extras=completed_shift()

@@ -1,0 +1,237 @@
+<!doctype html>
+<!-- 由 build_page.py 生成。正文见 README.md，布局与交互见 page.html.in。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PPO 单环境测速 · CPU、GPU 与混合训练 | FreeRL</title>
+<style>
+:root{--ink:#102e3f;--muted:#4e6878;--sea:#007568;--line:#d9e5e8;--paper:#f4f8f8;--mint:#57dfbf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+nav,main,footer{width:min(1180px,92%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+nav,.logo,.between,footer{display:flex;align-items:center;justify-content:space-between;gap:16px}
+nav{height:70px;font-size:15px;font-weight:600}
+.logo{font-size:24px;gap:9px;margin-right:auto;letter-spacing:-.7px}
+a{color:var(--sea);text-decoration:none}
+nav a,aside a{color:var(--ink)}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:3px solid #158dcb;outline-offset:3px}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{line-height:1.4}
+h1{font-size:clamp(27px,3vw,39px);letter-spacing:-.04em;margin:8px 0 12px}
+h2{font-size:25px}h3{font-size:20px;margin:32px 0 12px}
+.hero{display:grid;grid-template-columns:1.38fr 1fr;gap:5%;align-items:center;padding:36px 4%;background:#102e3f;color:white;border-radius:20px;margin:28px 0 20px}
+.kicker{font-size:13px;letter-spacing:2px;color:var(--mint);font-weight:700}
+.hero p{font-size:15px;color:#d6e6ed;max-width:35em}
+figure{border-left:1px solid #3f5d6a;padding-left:10%;font-size:14px}
+.distribution{display:flex;gap:3px;height:15px;border-radius:5px;overflow:hidden;margin:15px 0 9px}
+#legend{display:flex;justify-content:space-between;gap:5px}
+#legend b:before{content:"";display:inline-block;background:var(--color);width:9px;height:9px;border-radius:50%;margin-right:6px}
+figure small{display:block;color:#b6ced8;font-size:13px;margin-top:12px}
+.panel,article section{background:white;border:1px solid var(--line);border-radius:16px;padding:28px 3%}
+.between{flex-wrap:wrap}
+.panel .between a{font-size:14px}
+.filters{display:flex;align-items:end;gap:18px;margin:16px 0 21px}
+label,.small,footer{font-size:14px;color:var(--muted)}
+select{display:block;margin-top:5px;padding:9px 32px 9px 12px;font:600 15px "Segoe UI","Microsoft YaHei",sans-serif;border:1px solid #bdcfd6;border-radius:8px;background:white;color:var(--ink);width:100%;cursor:pointer}
+select:hover{border-color:var(--sea)}
+#meta{margin-left:auto;padding-bottom:7px}
+summary{cursor:pointer;color:var(--sea);font-weight:600}
+#chart{display:grid;gap:14px;margin:17px 0}
+.mode{display:grid;grid-template-columns:70px 1fr 80px;align-items:center;gap:16px}
+.mode strong{text-align:right}
+.track{height:19px;background:#eef3f5;border-radius:5px;overflow:hidden}
+.track div{height:100%;background:var(--color);border-radius:5px}
+#verdict{padding:11px 16px;border-radius:8px;background:#ebf8f4;color:#06594e;margin:18px 0 12px;font-size:15px}
+.report{display:grid;grid-template-columns:196px minmax(0,1fr);gap:26px;margin:32px 0}
+aside{align-self:start;position:sticky;top:22px;font-size:15px}
+aside a{display:block;padding:7px 10px;border-radius:6px}
+aside a:hover{background:#dff1ed;color:var(--sea);text-decoration:none}
+aside b{display:block;font-size:13px;color:var(--muted);letter-spacing:2px;padding:0 10px 9px}
+article section{margin-bottom:18px;padding:32px 4%;scroll-margin:16px;overflow-wrap:anywhere}
+article h2{border-bottom:1px solid var(--line);padding-bottom:15px}
+article p,article li{margin:14px 0}
+article ul{padding-left:1.4em}
+article a:not(.plot){border-bottom:1px solid #a8d4cf}
+article a[id]{display:block;scroll-margin:18px;border:0!important}
+.plot{cursor:zoom-in}
+img{display:block;width:100%;height:auto}
+code,pre{font: .93em/1.65 Consolas,"Microsoft YaHei",monospace}
+code{color:#006659;background:#eaf5f3;padding:2px 4px;border-radius:4px}
+pre{overflow:auto;padding:16px 18px;background:#163444;color:#f0f7f9;border-radius:10px}
+pre code{background:none;color:inherit;font-size:inherit;padding:0}
+.scroll{overflow:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.65}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #e4ecee;vertical-align:top;min-width:74px}
+th{background:#eaf3f4;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr:nth-child(even){background:#f8fbfb}
+tr:hover td{background:#edf8f5}
+td:first-child{font-weight:600;min-width:100px}
+td code{overflow-wrap:normal}
+.panel td,.panel th{text-align:right;white-space:nowrap}
+.panel th:first-child,.panel td:first-child{text-align:left}
+.panel .best{color:var(--sea);font-weight:700}
+footer{border-top:1px solid var(--line);padding:24px 0 40px}
+@media(max-width:940px){
+ .report{display:block;margin-top:18px}
+ aside{position:static;display:flex;flex-wrap:wrap;margin-bottom:14px}
+ aside b{display:none}
+ .hero{grid-template-columns:1fr;gap:20px}
+ figure{padding:0;border:0}
+ .filters{flex-wrap:wrap}
+ #meta{width:100%;padding:0}
+}
+@media(max-width:640px){
+ body{font-size:15px}
+ nav{height:60px;font-size:14px}
+ nav a:nth-child(2){display:none}
+ .logo{font-size:21px}
+ .hero{margin:16px 0;padding:21px 18px;border-radius:14px}
+ .hero p{font-size:14px}
+ h1{font-size:25px}
+ h2{font-size:21px}h3{font-size:18px}
+ .panel,article section{padding:20px 16px}
+ .filters{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
+ .mode{grid-template-columns:42px 1fr 68px;gap:9px;font-size:14px}
+ .track{height:16px}
+ #verdict{font-size:14px;padding:10px}
+ #legend,aside,.small,figure small{font-size:13px}
+ .between{gap:6px}
+ aside a{padding:6px}
+ article table{min-width:640px}
+}
+</style>
+</head>
+<body id="top">
+<header><nav aria-label="主导航">
+<a class="logo" href="../../../index.html"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#47c8ac"/><path d="M6 22 L13 13 L18 17 L26 7 M6 26 H26" stroke="#102f36" stroke-width="2.5" fill="none"/><circle cx="26" cy="7" r="2.5" fill="#102f36"/></svg>FreeRL</a>
+<a href="#part-1">使用方法</a><a href="../../../index.html#experiments">← 实验目录</a>
+</nav></header>
+<main>
+<div class="hero">
+  <div>
+    <div class="kicker">工程加速　 /　 PPO 单环境测速</div>
+    <h1>什么时候值得用 GPU 更新？</h1>
+    <p>混合模式用 CPU 逐步采样，用 GPU 批量更新。低维观测配小型 MLP 时，先试 CPU。换成 TCN 或图像输入时，优先测混合模式。</p>
+  </div>
+  <figure>
+    <figcaption id="overview">按单次迭代中位耗时统计</figcaption>
+    <div class="distribution" id="distribution" aria-hidden="true"></div>
+    <div id="legend"></div>
+    <small>Core Ultra 9 275HX　·　RTX 5070 Laptop GPU</small>
+  </figure>
+</div>
+<section class="panel" id="compare">
+  <div class="between"><h2>单次迭代耗时</h2><a href="results/summary.csv" download>下载计时汇总 ↓</a></div>
+  <div class="filters">
+    <label>环境<select id="env"></select></label>
+    <label>网络规模<select id="net"></select></label>
+    <span id="meta" class="small"></span>
+  </div>
+  <p class="small">每次采样 2,048 步，更新 48 个小批。取 3 个种子的中位数，条形越短越快。</p>
+  <div id="chart"></div>
+  <p role="status" id="verdict"></p>
+  <details open>
+    <summary>分项耗时与资源占用</summary>
+    <div class="scroll" tabindex="0">
+      <table>
+        <thead><tr><th>模式</th><th>采样 (秒)</th><th>更新 (秒)</th><th>总用时范围 (秒)</th><th>进程内存 (MiB)</th><th>显存峰值 (MiB)</th></tr></thead>
+        <tbody id="metrics"></tbody>
+      </table>
+    </div>
+    <p class="small">采样和更新分别取中位数，相加可能与总用时略有差异。内存取迭代结束时的驻留量，显存取 PyTorch 记录的峰值。<a href="#part-4">查看测量口径 ↓</a></p>
+  </details>
+</section>
+<div class="report">
+  <aside aria-label="报告目录">
+    <b>报告目录</b>
+    <a href="#compare">交互测速</a>
+    <a href="#part-1">01　怎样使用</a>
+    <a href="#part-2">02　各环境实测</a>
+    <a href="#part-3">03　网络深度和宽度</a>
+    <a href="#part-4">04　测量口径</a>
+    <a href="#part-5">05　正确性和适用范围</a>
+    <a href="#part-6">06　复现实验</a>
+    <a href="#files">数据与源码</a>
+  </aside>
+  <article>
+    @@CHAPTERS@@
+    <section id="files"><h2>数据与源码</h2>
+      @@RESOURCES@@
+      <p><a href="README.md">阅读 Markdown 原文</a> · <a href="measure.py">测速脚本</a> · <a href="report.py">图表脚本</a> · <a href="build_page.py">网页生成脚本</a></p>
+    </section>
+  </article>
+</div>
+</main>
+<footer><a href="../../../index.html#experiments">← 返回 FreeRL 实验目录</a><a href="#top">回到顶部 ↑</a></footer>
+<script>
+const rows = @@ROWS@@;
+const modes = [
+  {key:'cpu', name:'CPU', color:'#4874ad', light:'#90baf2'},
+  {key:'hybrid', name:'混合', color:'#008574', light:'#57dfbf'},
+  {key:'cuda', name:'GPU', color:'#ca7826', light:'#ffbb70'}
+];
+const $ = id => document.getElementById(id);
+const environments = new Set(rows.map(row => row.env));
+const total = (row, mode) => Number(row[mode.key + '_total_s']);
+const fastest = row => modes.reduce((a,b) => total(row,a) <= total(row,b) ? a : b);
+$('overview').textContent = environments.size + ' 个环境 · ' + rows.length + ' 组配置中各模式最快的次数';
+for (const mode of modes) {
+  const count = rows.filter(row => fastest(row) === mode).length;
+  $('distribution').insertAdjacentHTML('beforeend', '<span style="flex:'+count+';background:'+mode.light+'"></span>');
+  $('legend').insertAdjacentHTML('beforeend', '<b style="--color:'+mode.light+'">'+mode.name+'　'+count+' 组</b>');
+}
+
+function network(row) {
+  if (row.arch === 'CNN') return 'CNN84 · 4 × 84 × 84';
+  if (row.arch === 'TCN') return 'TCN · '+row.depth+' 块 × '+row.width+' 通道';
+  const name = row.env === 'ALE/Seaquest-v5' ? 'MLP84' : 'MLP';
+  return name+' · '+row.depth+' 层 × '+row.width+' 单元';
+}
+
+function compare() {
+  const row = rows.find(r => r.case === $('net').value);
+  $('meta').textContent = '配置 '+row.case+'　·　'+Number(row.parameters).toLocaleString('zh-CN')+' 个参数';
+  const best = fastest(row);
+  const longest = Math.max(...modes.map(mode => total(row,mode)));
+  $('chart').replaceChildren();
+  $('metrics').replaceChildren();
+  for (const mode of modes) {
+    const time = total(row,mode);
+    const width = 100*time/longest;
+    $('chart').insertAdjacentHTML('beforeend',
+      '<div class="mode"><b>'+mode.name+'</b><div class="track"><div style="--color:'+mode.color+
+      ';width:'+width+'%"></div></div><strong>'+time.toFixed(3)+' 秒</strong></div>');
+    const value = (key, digits=3) => Number(row[mode.key+'_'+key]).toFixed(digits);
+    const tr = $('metrics').insertRow();
+    if (mode === best) tr.className = 'best';
+    for (const field of [mode.name, value('rollout_s'), value('learn_s'), value('min')+' – '+value('max'),
+                         value('rss_end_mib',1), value('gpu_peak_mib',1)]) {
+      tr.insertCell().textContent = field;
+    }
+  }
+  const differences = modes.filter(mode => mode !== best).map(mode => {
+    const saving = 100*(1-total(row,best)/total(row,mode));
+    return '比'+mode.name+'少用 '+saving.toFixed(1)+'% 的时间';
+  });
+  $('verdict').textContent = '本组'+best.name+'模式最快，'+differences.join('，')+'。';
+}
+
+function chooseEnv() {
+  const configs = rows.filter(row => row.env === $('env').value);
+  configs.sort((a,b) => a.arch.localeCompare(b.arch) || a.width-b.width || a.depth-b.depth);
+  $('net').replaceChildren(...configs.map(row => new Option(network(row),row.case)));
+  // 按原始计时顺序，默认展示此环境的基线网络。
+  $('net').value = rows.find(row => row.env === $('env').value).case;
+  compare();
+}
+for (const env of environments) $('env').add(new Option(env,env));
+$('env').onchange = chooseEnv;
+$('net').onchange = compare;
+chooseEnv();
+</script>
+</body>
+</html>

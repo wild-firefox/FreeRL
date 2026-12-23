@@ -2,6 +2,8 @@
 
 在本目录运行 `.\.venv\Scripts\python.exe train_benchmark.py`。默认用 **单环境 PPO，开启 CPU 加速**，同时训练 3 个独立策略，四个任务各训练种子 0、1、2。每次更新合计采样 2,048 步，总预算向上取整到完整批次。采样环境数和加速开关见主 [config.py](../../config.py) 的 `PPO_COBFIG['num_envs']` 和 `PPO_COBFIG['use_speed']`。本目录的默认并发数 `BENCHMARK_WORKERS = 3`、环境预算、训练种子和图像尺寸见 [benchmark_config.py](benchmark_config.py)。命令行 `--workers` 只覆盖本批次的并发数。
 
+设备按主配置的 `device_mode` 选择，单次运行可加 `--device-mode cpu`、`--device-mode cuda` 或 `--device-mode hybrid`。混合模式在 CPU 采样和评估，整批转到 GPU 更新。多进程会各自占用显存，可从 `--workers 1` 开始。参见[单环境实测](../device_benchmark/README.md)。
+
 ## 选择训练方式
 
 | 采样方式 | PPO 关闭加速 | PPO 开启加速 |

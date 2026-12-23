@@ -4,14 +4,14 @@ from unittest.mock import Mock
 
 import gymnasium as gym
 import numpy as np
+import torch
 
 from PPO2_utils import evaluate_fixed_seeds, gymEnvWrapper, online_eval_env
 
 
 class OnlineEvalTest(unittest.TestCase):
     def setUp(self):
-        self.cfg = dict(id='BipedalWalker-v3', seed=3, use_gpu=False,
-                        normalize_obs=False, env_reproducible=False)
+        self.cfg = dict(id='BipedalWalker-v3', seed=3, device_mode='cpu')
 
     def test_walker_terrain_sequence(self):
         with gym.make(self.cfg['id']) as train:
@@ -54,8 +54,24 @@ class OnlineEvalTest(unittest.TestCase):
     def test_fixed_seeds_override_training_seed(self):
         seeds = [91000, 91001]
         agent = Mock()
-        agent.evaluate.side_effect = lambda wrapper, num_episodes: wrapper.seed
+        def evaluate(wrapper, num_episodes):
+            wrapper.reset()
+            return wrapper.env.unwrapped.np_random_seed
+        agent.evaluate.side_effect = evaluate
         self.assertEqual(evaluate_fixed_seeds(agent, self.cfg, seeds), seeds)
+
+    def test_raw_observations_across_resets(self):
+        # Pendulum 的角速度有有限上下界，reset 和 step 都应保留环境原值。
+        cfg = dict(self.cfg, id='Pendulum-v1', discrete=False)
+        with gym.make(cfg['id']) as env, gym.make(cfg['id']) as ref:
+            env.reset(seed=cfg['seed'])
+            ref.reset(seed=cfg['seed'])
+            wrapper = gymEnvWrapper(env, cfg)
+            for _ in range(3):
+                state = wrapper.reset()
+                np.testing.assert_array_equal(state.numpy(), ref.reset()[0])
+                obs, *_ = wrapper.step(state, torch.zeros(1))
+                np.testing.assert_array_equal(obs.numpy(), ref.step(np.zeros(1, dtype=np.float32))[0])
 
 
 if __name__ == '__main__':

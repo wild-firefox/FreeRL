@@ -14,6 +14,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from config import PPO_COBFIG
+from PPO2_utils import device_mode
 from experience.benchmark.benchmark_config import SEAQUEST_FRAME_SIZE
 from experience.trick.experiments.experiment_config import VEC_BUDGETS as BUDGETS, HORIZON, SEA, SEEDS, SHIFT
 from experience.trick.trick_config import BASE_SWITCHES, VARIANTS, VEC_SEED_STRIDE
@@ -32,12 +33,13 @@ def baselines():
             continue
         folder = HERE / run['path']
         cfg = json.loads((folder / 'config.json').read_text(encoding='utf-8'))
+        cfg['device_mode'] = device_mode(cfg)
         env = cfg['id']
         if env not in BUDGETS:
             continue
         key = env, run['seed']
-        settings = ('PPO', 'iteration_eval', 'normalize_obs', 'env_reproducible',
-                    'squash_gaussian_action', 'use_gpu', 'cpu_threads')
+        settings = ('PPO', 'iteration_eval',
+                    'squash_gaussian_action', 'device_mode', 'cpu_threads')
         if (key in found or not run['done'] or cfg['seed'] != run['seed']
                 or cfg['num_iterations'] != BUDGETS[env]
                 or cfg.get('tricks', BASE_SWITCHES) != BASE_SWITCHES
@@ -54,10 +56,12 @@ def baselines():
 
 def read_pair(env, seed, baseline, folder):
     cfg = json.loads((folder / 'config.json').read_text(encoding='utf-8'))
+    cfg['device_mode'] = device_mode(cfg)
     ref = json.loads((baseline / 'config.json').read_text(encoding='utf-8'))
+    ref['device_mode'] = device_mode(ref)
     count = VARIANTS['VecEnv']['num_envs']
-    keys = ('id', 'seed', 'PPO', 'use_gpu', 'cpu_threads', 'env_reproducible', 'iteration_eval',
-            'num_iterations', 'discrete', 's_dim', 'a_dim', 'normalize_obs', 'squash_gaussian_action',
+    keys = ('id', 'seed', 'PPO', 'device_mode', 'cpu_threads', 'iteration_eval',
+            'num_iterations', 'discrete', 's_dim', 'a_dim', 'squash_gaussian_action',
             'final_eval_seeds', 'seaquest_frame_size')
     if (any(cfg.get(k) != ref.get(k) for k in keys)
             or cfg['tricks'] != {**BASE_SWITCHES, **VARIANTS['VecEnv']}

@@ -1,0 +1,937 @@
+<!doctype html>
+<!-- 由 build_page.py 生成。正文见 README.md，布局与交互见 page.html.in。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PPO 单环境测速 · CPU、GPU 与混合训练 | FreeRL</title>
+<style>
+:root{--ink:#102e3f;--muted:#4e6878;--sea:#007568;--line:#d9e5e8;--paper:#f4f8f8;--mint:#57dfbf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+nav,main,footer{width:min(1180px,92%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+nav,.logo,.between,footer{display:flex;align-items:center;justify-content:space-between;gap:16px}
+nav{height:70px;font-size:15px;font-weight:600}
+.logo{font-size:24px;gap:9px;margin-right:auto;letter-spacing:-.7px}
+a{color:var(--sea);text-decoration:none}
+nav a,aside a{color:var(--ink)}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:3px solid #158dcb;outline-offset:3px}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{line-height:1.4}
+h1{font-size:clamp(27px,3vw,39px);letter-spacing:-.04em;margin:8px 0 12px}
+h2{font-size:25px}h3{font-size:20px;margin:32px 0 12px}
+.hero{display:grid;grid-template-columns:1.38fr 1fr;gap:5%;align-items:center;padding:36px 4%;background:#102e3f;color:white;border-radius:20px;margin:28px 0 20px}
+.kicker{font-size:13px;letter-spacing:2px;color:var(--mint);font-weight:700}
+.hero p{font-size:15px;color:#d6e6ed;max-width:35em}
+figure{border-left:1px solid #3f5d6a;padding-left:10%;font-size:14px}
+.distribution{display:flex;gap:3px;height:15px;border-radius:5px;overflow:hidden;margin:15px 0 9px}
+#legend{display:flex;justify-content:space-between;gap:5px}
+#legend b:before{content:"";display:inline-block;background:var(--color);width:9px;height:9px;border-radius:50%;margin-right:6px}
+figure small{display:block;color:#b6ced8;font-size:13px;margin-top:12px}
+.panel,article section{background:white;border:1px solid var(--line);border-radius:16px;padding:28px 3%}
+.between{flex-wrap:wrap}
+.panel .between a{font-size:14px}
+.filters{display:flex;align-items:end;gap:18px;margin:16px 0 21px}
+label,.small,footer{font-size:14px;color:var(--muted)}
+select{display:block;margin-top:5px;padding:9px 32px 9px 12px;font:600 15px "Segoe UI","Microsoft YaHei",sans-serif;border:1px solid #bdcfd6;border-radius:8px;background:white;color:var(--ink);width:100%;cursor:pointer}
+select:hover{border-color:var(--sea)}
+#meta{margin-left:auto;padding-bottom:7px}
+summary{cursor:pointer;color:var(--sea);font-weight:600}
+#chart{display:grid;gap:14px;margin:17px 0}
+.mode{display:grid;grid-template-columns:70px 1fr 80px;align-items:center;gap:16px}
+.mode strong{text-align:right}
+.track{height:19px;background:#eef3f5;border-radius:5px;overflow:hidden}
+.track div{height:100%;background:var(--color);border-radius:5px}
+#verdict{padding:11px 16px;border-radius:8px;background:#ebf8f4;color:#06594e;margin:18px 0 12px;font-size:15px}
+.report{display:grid;grid-template-columns:196px minmax(0,1fr);gap:26px;margin:32px 0}
+aside{align-self:start;position:sticky;top:22px;font-size:15px}
+aside a{display:block;padding:7px 10px;border-radius:6px}
+aside a:hover{background:#dff1ed;color:var(--sea);text-decoration:none}
+aside b{display:block;font-size:13px;color:var(--muted);letter-spacing:2px;padding:0 10px 9px}
+article section{margin-bottom:18px;padding:32px 4%;scroll-margin:16px;overflow-wrap:anywhere}
+article h2{border-bottom:1px solid var(--line);padding-bottom:15px}
+article p,article li{margin:14px 0}
+article ul{padding-left:1.4em}
+article a:not(.plot){border-bottom:1px solid #a8d4cf}
+article a[id]{display:block;scroll-margin:18px;border:0!important}
+.plot{cursor:zoom-in}
+img{display:block;width:100%;height:auto}
+code,pre{font: .93em/1.65 Consolas,"Microsoft YaHei",monospace}
+code{color:#006659;background:#eaf5f3;padding:2px 4px;border-radius:4px}
+pre{overflow:auto;padding:16px 18px;background:#163444;color:#f0f7f9;border-radius:10px}
+pre code{background:none;color:inherit;font-size:inherit;padding:0}
+.scroll{overflow:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.65}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #e4ecee;vertical-align:top;min-width:74px}
+th{background:#eaf3f4;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr:nth-child(even){background:#f8fbfb}
+tr:hover td{background:#edf8f5}
+td:first-child{font-weight:600;min-width:100px}
+td code{overflow-wrap:normal}
+.panel td,.panel th{text-align:right;white-space:nowrap}
+.panel th:first-child,.panel td:first-child{text-align:left}
+.panel .best{color:var(--sea);font-weight:700}
+footer{border-top:1px solid var(--line);padding:24px 0 40px}
+@media(max-width:940px){
+ .report{display:block;margin-top:18px}
+ aside{position:static;display:flex;flex-wrap:wrap;margin-bottom:14px}
+ aside b{display:none}
+ .hero{grid-template-columns:1fr;gap:20px}
+ figure{padding:0;border:0}
+ .filters{flex-wrap:wrap}
+ #meta{width:100%;padding:0}
+}
+@media(max-width:640px){
+ body{font-size:15px}
+ nav{height:60px;font-size:14px}
+ nav a:nth-child(2){display:none}
+ .logo{font-size:21px}
+ .hero{margin:16px 0;padding:21px 18px;border-radius:14px}
+ .hero p{font-size:14px}
+ h1{font-size:25px}
+ h2{font-size:21px}h3{font-size:18px}
+ .panel,article section{padding:20px 16px}
+ .filters{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
+ .mode{grid-template-columns:42px 1fr 68px;gap:9px;font-size:14px}
+ .track{height:16px}
+ #verdict{font-size:14px;padding:10px}
+ #legend,aside,.small,figure small{font-size:13px}
+ .between{gap:6px}
+ aside a{padding:6px}
+ article table{min-width:640px}
+}
+</style>
+</head>
+<body id="top">
+<header><nav aria-label="主导航">
+<a class="logo" href="../../../index.html"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#47c8ac"/><path d="M6 22 L13 13 L18 17 L26 7 M6 26 H26" stroke="#102f36" stroke-width="2.5" fill="none"/><circle cx="26" cy="7" r="2.5" fill="#102f36"/></svg>FreeRL</a>
+<a href="#part-1">使用方法</a><a href="../../../index.html#experiments">← 实验目录</a>
+</nav></header>
+<main>
+<div class="hero">
+  <div>
+    <div class="kicker">工程加速　 /　 PPO 单环境测速</div>
+    <h1>什么时候值得用 GPU 更新？</h1>
+    <p>混合模式用 CPU 逐步采样，用 GPU 批量更新。低维观测配小型 MLP 时，先试 CPU。换成 TCN 或图像输入时，优先测混合模式。</p>
+  </div>
+  <figure>
+    <figcaption id="overview">按单次迭代中位耗时统计</figcaption>
+    <div class="distribution" id="distribution" aria-hidden="true"></div>
+    <div id="legend"></div>
+    <small>Core Ultra 9 275HX　·　RTX 5070 Laptop GPU</small>
+  </figure>
+</div>
+<section class="panel" id="compare">
+  <div class="between"><h2>单次迭代耗时</h2><a href="results/summary.csv" download>下载计时汇总 ↓</a></div>
+  <div class="filters">
+    <label>环境<select id="env"></select></label>
+    <label>网络规模<select id="net"></select></label>
+    <span id="meta" class="small"></span>
+  </div>
+  <p class="small">每次采样 2,048 步，更新 48 个小批。取 3 个种子的中位数，条形越短越快。</p>
+  <div id="chart"></div>
+  <p role="status" id="verdict"></p>
+  <details open>
+    <summary>分项耗时与资源占用</summary>
+    <div class="scroll" tabindex="0">
+      <table>
+        <thead><tr><th>模式</th><th>采样 (秒)</th><th>更新 (秒)</th><th>总用时范围 (秒)</th><th>进程内存 (MiB)</th><th>显存峰值 (MiB)</th></tr></thead>
+        <tbody id="metrics"></tbody>
+      </table>
+    </div>
+    <p class="small">采样和更新分别取中位数，相加可能与总用时略有差异。内存取迭代结束时的驻留量，显存取 PyTorch 记录的峰值。<a href="#part-4">查看测量口径 ↓</a></p>
+  </details>
+</section>
+<div class="report">
+  <aside aria-label="报告目录">
+    <b>报告目录</b>
+    <a href="#compare">交互测速</a>
+    <a href="#part-1">01　怎样使用</a>
+    <a href="#part-2">02　各环境实测</a>
+    <a href="#part-3">03　网络深度和宽度</a>
+    <a href="#part-4">04　测量口径</a>
+    <a href="#part-5">05　正确性和适用范围</a>
+    <a href="#part-6">06　复现实验</a>
+    <a href="#files">数据与源码</a>
+  </aside>
+  <article>
+    <section id="part-1"><h2>1. 怎样使用</h2>
+<p><a href="#device-config">配置与启动</a> · <a href="#device-steps">逐步对照</a> · <a href="#device-flow">数据流</a> · <a href="#device-speed">加速开关</a> · <a href="#device-choice">如何选设备</a> · <a href="#device-code">源码入口</a></p>
+<p><a id="device-config"></a></p>
+<h3>1.1 配置与启动</h3>
+<p><strong>先选设备，再决定是否开启 CPU 加速。</strong> 普通 PPO 在 <a href="../../config.py">config.py</a> 的 <code>PPO_COBFIG</code> 中设置这三项。</p>
+<pre><code class="language-python">'device_mode': 'cpu',  # 'cpu'、'hybrid'、'cuda' 三选一
+'cpu_threads': 1,      # 每个训练进程内，PyTorch 在 CPU 上计算时使用的线程数
+'use_speed': True,     # 在支持的 CPU 运算上启用加速
+</code></pre>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>配置</th>
+<th>采样与评估推理</th>
+<th>GAE 与梯度更新</th>
+<th>持有的模型</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cpu</code></td>
+<td>CPU</td>
+<td>CPU</td>
+<td>一份 CPU 模型</td>
+</tr>
+<tr>
+<td><code>hybrid</code></td>
+<td>CPU</td>
+<td>GPU</td>
+<td>一份 GPU 学习模型和一份冻结参数的 CPU 采样副本</td>
+</tr>
+<tr>
+<td><code>cuda</code></td>
+<td>GPU</td>
+<td>GPU</td>
+<td>一份 GPU 模型</td>
+</tr>
+</tbody>
+</table></div>
+<p>三个模式都在 CPU 上模拟本文的 Gymnasium 环境。文中的“纯 GPU”指网络推理和学习都使用 GPU。选择 <code>cuda</code> 或 <code>hybrid</code> 时必须有可用的 CUDA 设备，否则启动时报错。混合模式还要求 <code>dropout=0</code>，以便用采样时的参数和输入重算旧动作概率。</p>
+<p>从仓库根目录运行下面的任一命令，可以在 Pendulum 上试 3 次更新。使用已安装项目依赖的 Python，命令行参数只覆盖这次运行。</p>
+<pre><code class="language-powershell">python PPO_reconstruct_file/PPO2.py --env Pendulum-v1 --iterations 3 --device-mode cpu
+python PPO_reconstruct_file/PPO2.py --env Pendulum-v1 --iterations 3 --device-mode hybrid
+python PPO_reconstruct_file/PPO2.py --env Pendulum-v1 --iterations 3 --device-mode cuda
+</code></pre>
+<p>在同一命令后加 <code>--no-use-speed</code> 可关闭共享加速，加 <code>--use-speed</code> 可显式开启。<a href="../tcn_ppo/README.md">TCN 批量入口</a>在 <code>prepare</code> 时指定模式，续训沿用原计划。这里的短跑包含评估和存盘，复现文中计时请用第 6 节的脚本。</p>
+<p><code>cpu_threads</code>、<code>num_envs</code> 和 <code>workers</code> 分别控制每个进程的 PyTorch CPU 计算线程数、一个策略同时采样的环境数、并发训练的独立策略数。本文测速固定为一个训练进程、一个环境、一个计算线程，未启用 CUDA Graph 或自动混合精度。</p>
+<p><a id="device-steps"></a></p>
+<h3>1.2 一次 PPO 迭代，哪些操作在哪个设备执行？</h3>
+<p>以 <a href="../../PPO2.py">普通 P4</a> 为例。先收集 2,048 步，再用同一批样本更新 6 轮，每轮分成 8 个大小为 256 的小批。<strong>一次迭代包含 48 次优化器更新。</strong> 表中箭头表示跨设备传输的方向。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>执行顺序</th>
+<th>操作</th>
+<th><code>cpu</code></th>
+<th><code>hybrid</code></th>
+<th><code>cuda</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>初始化</td>
+<td>创建环境、设种子、调用 <code>reset()</code></td>
+<td>CPU</td>
+<td>CPU</td>
+<td>CPU</td>
+</tr>
+<tr>
+<td>初始化</td>
+<td>放置学习端 Actor、Critic，绑定 Adam</td>
+<td>CPU</td>
+<td>GPU，另建 CPU 采样副本</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>每次重置</td>
+<td>将首帧观测交给策略网络</td>
+<td>CPU</td>
+<td>CPU</td>
+<td>CPU → GPU</td>
+</tr>
+<tr>
+<td>每个环境步</td>
+<td>Actor 前向，得到离散 logits 或高斯均值与标准差</td>
+<td>CPU</td>
+<td>CPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>每个环境步</td>
+<td>按分布采样，连续动作执行前做 tanh</td>
+<td>CPU</td>
+<td>CPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>每个环境步</td>
+<td>转为环境动作，离散取整数，连续映射到动作范围</td>
+<td>CPU</td>
+<td>CPU</td>
+<td>GPU → CPU 后转换</td>
+</tr>
+<tr>
+<td>每个环境步</td>
+<td>环境执行 <code>step()</code>，返回下一观测、奖励和结束信号</td>
+<td>CPU</td>
+<td>CPU</td>
+<td>CPU</td>
+</tr>
+<tr>
+<td>每个环境步</td>
+<td>包装器将下一观测、奖励和结束信号转为采样端张量</td>
+<td>CPU</td>
+<td>CPU</td>
+<td>CPU → GPU</td>
+</tr>
+<tr>
+<td>仅时间截断</td>
+<td>在 reset 前对末观测估值，给训练奖励补入 γV</td>
+<td>CPU</td>
+<td>CPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>每个环境步</td>
+<td>缓存状态、变换前动作、训练奖励和掩码</td>
+<td>CPU</td>
+<td>CPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>采满一批</td>
+<td>组装训练批，估计批末的 <code>last_value</code></td>
+<td>CPU</td>
+<td>CPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>更新前</td>
+<td>用旧 Actor 整批计算已采动作的 <code>old_log_probs</code></td>
+<td>CPU</td>
+<td>CPU 采样副本</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>更新前</td>
+<td>将训练批、旧对数概率和批末价值交给学习端</td>
+<td>留在 CPU</td>
+<td>CPU → GPU</td>
+<td>留在 GPU</td>
+</tr>
+<tr>
+<td>更新前</td>
+<td>用 Critic 整批计算训练状态的 V(s)</td>
+<td>CPU</td>
+<td>GPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>更新前</td>
+<td>计算 TD 残差、倒序递推 GAE、生成价值目标</td>
+<td>CPU</td>
+<td>GPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>更新前</td>
+<td>标准化 Actor 使用的优势</td>
+<td>CPU</td>
+<td>GPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>每轮</td>
+<td>生成打乱样本顺序的索引 <code>torch.randperm</code></td>
+<td>CPU</td>
+<td>CPU</td>
+<td>CPU</td>
+</tr>
+<tr>
+<td>每个小批</td>
+<td>取出训练张量，计算新对数概率、概率比和裁剪策略损失</td>
+<td>CPU</td>
+<td>GPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>每个小批</td>
+<td>Critic 前向与价值损失</td>
+<td>CPU</td>
+<td>GPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>每个小批</td>
+<td>反向传播，分别裁剪 Actor 和 Critic 梯度</td>
+<td>CPU</td>
+<td>GPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>每个小批</td>
+<td>Adam 更新参数与动量</td>
+<td>CPU</td>
+<td>GPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>全部小批完成</td>
+<td>让采样端使用更新后的策略</td>
+<td>共用模型</td>
+<td>GPU → CPU，同步参数和缓冲区</td>
+<td>共用模型</td>
+</tr>
+<tr>
+<td>在线评估</td>
+<td>第 0 次更新前和每次更新后，确定性选动作</td>
+<td>CPU</td>
+<td>CPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>训练结束</td>
+<td>保存最终权重，有最佳模型时用最佳权重另评 10 回合</td>
+<td>CPU</td>
+<td>CPU</td>
+<td>GPU</td>
+</tr>
+<tr>
+<td>生成报告</td>
+<td>加载最终权重，在固定 30 个种子上确定性选动作</td>
+<td>CPU</td>
+<td>CPU</td>
+<td>GPU</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>阅读上表时需要注意的三点</strong></p>
+<ol>
+<li><strong>末状态估值与整批估值的设备分配</strong><br>
+    普通 P4 在时间截断或采满一批时，用采样端的 Critic 估计末状态价值。更新前，由学习端的 Critic 计算整批状态的 V(s)。在混合模式下，前者用 CPU，后者用 GPU。回合结束时，两种掩码都置零。时间截断时，P4 已将折扣后的末状态价值加到训练奖励中，计算 GAE 时无需再加一次。真正终止时无需补入价值。</li>
+<li><strong>不同时序网络的数据缓存与复用</strong><br>
+    <a href="../temporal_ppo/PPO2.py">跨步时序 PPO</a> 在采样时就记录了动作的旧对数概率、状态价值和读入当前观测前的记忆。混合模式下，这些数据随整批样本传到 GPU，计算 GAE 时可直接复用已有的状态价值。固定窗口 TCN 则需要为每条样本传输完整的历史窗口。</li>
+<li><strong>训练与评估的动作选择及计时范围</strong><br>
+    训练时从策略分布中采样动作。对于连续动作，P4 保存原始高斯样本来计算对数概率，环境执行经过 tanh 变换和范围映射的动作。评估时，连续策略对高斯均值做同样的变换，离散策略选择概率最大的动作。评估与采样使用同一台设备进行推理。第 2 节的测速不计入评估用时。</li>
+</ol>
+<p><a id="device-flow"></a></p>
+<h3>1.3 三种模式的数据流</h3>
+<p><strong>CPU 模式</strong>只维护一份模型，采样与更新共用参数。</p>
+<pre><code class="language-text">CPU  环境交互与策略采样，累计 2,048 步
+  ↓
+CPU  旧对数概率、价值估计、GAE
+  ↓
+CPU  48 次梯度更新 → 评估新策略 → 下一批采样
+</code></pre>
+<p><strong>混合模式</strong>按批次切换设备。CPU 采完一批，GPU 完成学习，再把新参数交回 CPU。</p>
+<pre><code class="language-text">CPU  采样 2,048 步 → 批末估值、旧对数概率
+  │
+  ↓  训练批和统计量送入 GPU
+GPU  整批 V(s) → GAE → 48 次梯度更新
+  │
+  ↓  参数和缓冲区送回 CPU
+CPU  评估新策略 → 下一批采样
+</code></pre>
+<p>如果启用了观测标准化或奖励缩放，采样期间累积的均值、方差等统计量也要在更新前同步到学习模型。Adam 的状态始终留在学习端。CPU 不在 GPU 更新期间并行采集下一批数据。</p>
+<p><strong>纯 GPU 模式</strong>的网络和训练张量都在 GPU，环境仍在 CPU。每个环境步都要传动作和观测。</p>
+<pre><code class="language-text">CPU → GPU  观测、奖励、结束信号
+GPU → CPU  策略采样后传回动作
+  ↓        重复上述交互，累计 2,048 步
+GPU        旧对数概率、价值估计、GAE → 48 次梯度更新
+  ↓
+GPU ↔ CPU  评估新策略 → 下一批采样
+</code></pre>
+<p>因此小网络即便更新很快，也可能把时间花在逐步等待环境和设备传输上。混合模式省去了这部分逐步往返，但要承担整批传输和模型同步的开销。</p>
+<p><a id="device-speed"></a></p>
+<h3>1.4 <code>use_speed</code> 在三种模式下能加速什么？</h3>
+<p><code>device_mode</code> 决定计算位置，<code>use_speed</code> 控制代码中额外实现的 CPU 优化。下表的“可用”表示设备满足条件，具体还取决于网络、数据类型和运行时校验。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>优化项</th>
+<th><code>cpu</code></th>
+<th><code>hybrid</code></th>
+<th><code>cuda</code></th>
+<th>启用条件与范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Actor 主干和标准差缓存</td>
+<td>可用</td>
+<td>可用</td>
+<td>—</td>
+<td>支持该接口的网络，在同一段冻结权重的推理期间复用</td>
+</tr>
+<tr>
+<td>动作采样</td>
+<td>可用</td>
+<td>可用</td>
+<td>—</td>
+<td>符合接口的 FP32 分类分布或对角高斯，校验通过后启用</td>
+</tr>
+<tr>
+<td>环境动作转换</td>
+<td>可用</td>
+<td>可用</td>
+<td>—</td>
+<td>支持的离散或 Box 动作空间，包装器未改写转换逻辑</td>
+</tr>
+<tr>
+<td>GAE 逆序递推</td>
+<td>可用</td>
+<td>—</td>
+<td>—</td>
+<td>CPU 上的 FP32 一维或二维张量，可与 NumPy 共享内存</td>
+</tr>
+<tr>
+<td>Adam 融合更新</td>
+<td>可用</td>
+<td>—</td>
+<td>—</td>
+<td>支持融合实现的 CPU Adam 参数组，未启用 foreach</td>
+</tr>
+<tr>
+<td>TCN 卷积权重缓存</td>
+<td>可用</td>
+<td>可用</td>
+<td>—</td>
+<td><a href="../tcn_ppo/speed.py">TCN 实现</a> 需开启 <code>cache_inference</code> 并通过检查</td>
+</tr>
+<tr>
+<td>LSTM 权重预处理</td>
+<td>可用</td>
+<td>可用</td>
+<td>—</td>
+<td><a href="../temporal_ppo/speed.py">时序实现</a> 需开启 <code>fast_lstm</code>，运行时算子可用且结果一致</td>
+</tr>
+</tbody>
+</table></div>
+<p>“—”表示该项 CPU 优化不参与，GPU 仍正常使用 PyTorch 的 CUDA 实现。普通 PPO 可以查看 <code>agent.speed.last_rollout_optimizations</code> 核对上一批实际启用的采样优化。比较开关效果时固定设备模式、网络和种子，单独改变 <code>use_speed</code>。</p>
+<p><a id="device-choice"></a></p>
+<h3>1.5 如何选择设备</h3>
+<p>先看网络每步要算多少，再看每批要更新多少。下面给出本机的起测顺序。数字为每次迭代的秒数，具体条件见<a href="results/tables.md">完整计时表</a>。同样的层数换了输入维度、环境或显卡，结论可能改变。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th>建议先测</th>
+<th>已测例子与判断依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>低维观测，普通两层 MLP</td>
+<td><code>cpu</code></td>
+<td>LunarLander 的 2 × 128 用 CPU 需 0.401 秒，混合需 0.479 秒。混合模式的更新阶段反而多用约 0.09 秒。</td>
+</tr>
+<tr>
+<td>MLP 加深或加宽，单步推理仍轻</td>
+<td><code>hybrid</code></td>
+<td>同一环境的 4 × 256 从 CPU 的 0.915 秒降至 0.693 秒。</td>
+</tr>
+<tr>
+<td>大图像输入，展平为 MLP 或用 CNN</td>
+<td><code>hybrid</code></td>
+<td>Seaquest 的 4 × 84 × 84 输入下，MLP 和 CNN 相对 CPU 分别节省约 62% 和 68%。</td>
+</tr>
+<tr>
+<td>24 帧因果卷积，4 个残差块、每块 32 通道</td>
+<td><code>hybrid</code></td>
+<td>本文 7 个非图像环境都更快。MultiRoom 从 CPU 的 6.264 秒降到 3.040 秒。</td>
+</tr>
+<tr>
+<td>网络特别宽，CPU 逐步推理已经很慢</td>
+<td>加测 <code>cuda</code></td>
+<td>LunarLander 的 2 × 4,096 MLP 用纯 GPU 需 4.735 秒，混合需 8.800 秒。4 块、256 通道的 TCN 也出现反转。</td>
+</tr>
+<tr>
+<td>LSTM 每次重算窗口或跨步保留状态</td>
+<td>窗口先测 <code>hybrid</code>，跨步同时测 <code>cpu</code></td>
+<td><a href="../temporal_ppo/results/tables.md">另一次时序测速</a>中，LunarLander 的 32 维 LSTM 重算 24 帧时，CPU / 混合为 1.398 / 0.869 秒。跨步保留状态时为 1.272 / 1.306 秒。</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>如果要同时训练多个种子，按计划的并发数再测一遍。</strong> 单进程看一次迭代多少秒，多进程看同一时间里所有进程合计完成多少环境步。共享一张 GPU 时，显存和排队等待都可能改变排序。若只差几个百分点，先复测再决定是否切换。</p>
+<p><a id="device-code"></a></p>
+<h3>1.6 关键代码在哪里</h3>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>入口</th>
+<th>什么时候调用</th>
+<th>负责什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../PPO2_utils.py#L24"><code>device_mode</code></a></td>
+<td>读取配置或历史记录</td>
+<td>校验模式名称。优先使用 <code>device_mode</code>，旧记录仅有 <code>use_gpu=False/True</code> 时按 <code>cpu/cuda</code> 读取。读取记录无需 CUDA。</td>
+</tr>
+<tr>
+<td><a href="../../PPO2_utils.py#L32"><code>get_devices</code></a></td>
+<td>创建环境包装器和 PPO</td>
+<td>检查 CUDA 是否可用，依次返回采样设备和学习设备。</td>
+</tr>
+<tr>
+<td><a href="../../PPO2_utils.py#L41"><code>make_rollout_model</code></a></td>
+<td>创建学习模型之后</td>
+<td>同设备复用 <code>agent.P_model</code>，混合模式创建冻结参数的 <code>agent.rollout_model</code>。</td>
+</tr>
+<tr>
+<td><a href="../../PPO2.py#L469"><code>explore_env</code></a></td>
+<td>采集训练轨迹</td>
+<td>在采样端选动作、处理终止与截断、组装训练批。</td>
+</tr>
+<tr>
+<td><a href="../../PPO2_utils.py#L78"><code>prepare_update</code></a></td>
+<td>每批首个梯度步之前</td>
+<td>必要时调用 <code>sync_rollout_buffers</code> 和 <code>move_batch</code>，同步统计量、补算旧对数概率，将批次交给学习端。</td>
+</tr>
+<tr>
+<td><a href="../../PPO2.py#L289"><code>PPO_learn</code></a></td>
+<td>采满一批之后</td>
+<td>计算 GAE 和价值目标，执行小批更新。</td>
+</tr>
+<tr>
+<td><a href="../../PPO2_utils.py#L57"><code>sync_rollout_model</code></a></td>
+<td>更新完成或加载权重后</td>
+<td>将学习端参数和缓冲区同步到采样副本。外部脚本直接改写 <code>agent.P</code> 后，下一次采样前也应调用此函数。</td>
+</tr>
+<tr>
+<td><a href="../../PPO2_utils.py#L113"><code>validate_resume</code></a></td>
+<td>加载完整断点时</td>
+<td>核对当前配置和保存的设备模式。完整续训保持原模式，不保证跨设备运行时的轨迹和权重逐位一致。</td>
+</tr>
+</tbody>
+</table></div></section>
+<section id="part-2"><h2>2. 各环境的实测结果</h2>
+<p>下表按<strong>每种模式 3 个种子的单次迭代耗时中位数</strong>比较，单位为秒。右栏为使用混合模式相对 CPU 节省的时间，负数表示更慢。普通 P4 默认两个 128 单元的隐藏层，TCN 组在它上面增加 4 个 32 通道的残差块。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>环境</th>
+<th>网络</th>
+<th style="text-align: right;">CPU</th>
+<th style="text-align: right;">混合</th>
+<th style="text-align: right;">GPU</th>
+<th style="text-align: right;">混合比 CPU 节省</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LunarLander-v3</td>
+<td>MLP</td>
+<td style="text-align: right;">0.401</td>
+<td style="text-align: right;">0.479</td>
+<td style="text-align: right;">2.205</td>
+<td style="text-align: right;">−19.4%</td>
+</tr>
+<tr>
+<td>BipedalWalker-v3</td>
+<td>MLP</td>
+<td style="text-align: right;">0.646</td>
+<td style="text-align: right;">0.723</td>
+<td style="text-align: right;">2.860</td>
+<td style="text-align: right;">−11.9%</td>
+</tr>
+<tr>
+<td>Humanoid-v5</td>
+<td>MLP</td>
+<td style="text-align: right;">0.971</td>
+<td style="text-align: right;">1.020</td>
+<td style="text-align: right;">2.991</td>
+<td style="text-align: right;">−5.0%</td>
+</tr>
+<tr>
+<td>MiniGrid-MultiRoom-N6-v0</td>
+<td>MLP</td>
+<td style="text-align: right;">0.791</td>
+<td style="text-align: right;">0.766</td>
+<td style="text-align: right;">2.402</td>
+<td style="text-align: right;">+3.1%</td>
+</tr>
+<tr>
+<td>MiniGrid-DistShift1-v0</td>
+<td>MLP</td>
+<td style="text-align: right;">0.774</td>
+<td style="text-align: right;">0.736</td>
+<td style="text-align: right;">2.352</td>
+<td style="text-align: right;">+4.8%</td>
+</tr>
+<tr>
+<td>LunarLander-v3</td>
+<td>TCN</td>
+<td style="text-align: right;">2.521</td>
+<td style="text-align: right;">1.891</td>
+<td style="text-align: right;">4.064</td>
+<td style="text-align: right;">+25.0%</td>
+</tr>
+<tr>
+<td>BipedalWalker-v3</td>
+<td>TCN</td>
+<td style="text-align: right;">2.827</td>
+<td style="text-align: right;">2.234</td>
+<td style="text-align: right;">4.767</td>
+<td style="text-align: right;">+21.0%</td>
+</tr>
+<tr>
+<td>Humanoid-v5</td>
+<td>TCN</td>
+<td style="text-align: right;">4.239</td>
+<td style="text-align: right;">2.801</td>
+<td style="text-align: right;">5.160</td>
+<td style="text-align: right;">+33.9%</td>
+</tr>
+<tr>
+<td>MiniGrid-MultiRoom-N6-v0</td>
+<td>TCN</td>
+<td style="text-align: right;">6.264</td>
+<td style="text-align: right;">3.040</td>
+<td style="text-align: right;">4.484</td>
+<td style="text-align: right;">+51.5%</td>
+</tr>
+<tr>
+<td>MiniGrid-DistShift1-v0</td>
+<td>TCN</td>
+<td style="text-align: right;">8.283</td>
+<td style="text-align: right;">3.433</td>
+<td style="text-align: right;">5.827</td>
+<td style="text-align: right;">+58.6%</td>
+</tr>
+<tr>
+<td>CartPole-v1</td>
+<td>MLP</td>
+<td style="text-align: right;">0.404</td>
+<td style="text-align: right;">0.511</td>
+<td style="text-align: right;">2.298</td>
+<td style="text-align: right;">−26.4%</td>
+</tr>
+<tr>
+<td>CartPole-v1</td>
+<td>TCN</td>
+<td style="text-align: right;">2.941</td>
+<td style="text-align: right;">2.145</td>
+<td style="text-align: right;">4.828</td>
+<td style="text-align: right;">+27.1%</td>
+</tr>
+<tr>
+<td>Pendulum-v1</td>
+<td>MLP</td>
+<td style="text-align: right;">0.416</td>
+<td style="text-align: right;">0.532</td>
+<td style="text-align: right;">2.710</td>
+<td style="text-align: right;">−27.9%</td>
+</tr>
+<tr>
+<td>Pendulum-v1</td>
+<td>TCN</td>
+<td style="text-align: right;">2.681</td>
+<td style="text-align: right;">1.859</td>
+<td style="text-align: right;">5.163</td>
+<td style="text-align: right;">+30.7%</td>
+</tr>
+<tr>
+<td>ALE/Seaquest-v5</td>
+<td>MLP84</td>
+<td style="text-align: right;">6.221</td>
+<td style="text-align: right;">2.371</td>
+<td style="text-align: right;">3.106</td>
+<td style="text-align: right;">+61.9%</td>
+</tr>
+<tr>
+<td>ALE/Seaquest-v5</td>
+<td>CNN84</td>
+<td style="text-align: right;">8.042</td>
+<td style="text-align: right;">2.604</td>
+<td style="text-align: right;">3.864</td>
+<td style="text-align: right;">+67.6%</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>普通 P4 优先用 CPU。</strong> 两个 MiniGrid 环境节省不到 5%，单凭这点差距不建议在显卡繁忙时切换设备。Seaquest 虽然也可用 MLP，但每帧堆叠后的输入有 28,224 维，网络规模远大于其他任务。</li>
+<li><strong>P4 + TCN 优先用混合模式。</strong> 七个非图像环境的 21 次配对均快过 CPU 和 GPU。时间节省最多的是 DistShift1。它和 MultiRoom 都输入 984 维编码，24 帧窗口进一步放大了批量卷积的计算量。</li>
+<li><strong>Seaquest 两个网络都优先用混合模式。</strong> MLP84 约为 CPU 的 2.62 倍速，CNN84 约为 3.09 倍速。网络的训练回报需要单独验证。</li>
+</ul>
+<p><a class="plot" href="results/environments.png"><img alt="各环境每次迭代时间" src="results/environments.png" /></a></p></section>
+<section id="part-3"><h2>3. 深度和宽度分别改变什么</h2>
+<p>LunarLander-v3 上单独扫描网络规模。MLP 的层数只计隐藏层，Actor 与 Critic 一起改变。TCN 只改变 Actor 的因果卷积分支，原有两个 128 单元的 MLP 隐藏层保持不变，Critic 只看当前观测。每个 TCN 残差块含两层因果卷积，个别块还有 1×1 投影。</p>
+<p><a class="plot" href="results/networks.png"><img alt="MLP 与 TCN 的加速分界" src="results/networks.png" /></a></p>
+<h3>同样的宽度，加几层开始有收益？</h3>
+<ul>
+<li>MLP 每层 128 个单元时，加到 <strong>8 层</strong>混合才首次比 CPU 快，节省 3.9%，仅赢 2/3 次。每层 256 个单元时，2 层多花 3.7%，<strong>4 层</strong>节省 24.3%，8 层节省 44.5%。每层 512 个单元时，<strong>2 层</strong>就节省 31.1%，8 层节省 72.8%。</li>
+<li>TCN 固定 32 通道时，1、2、4、6、8 个残差块分别节省 2.9%、15.3%、25.0%、28.5%、34.6%。8 块的混合迭代要 3.792 秒，仍比 4 块的 1.891 秒耗时约一倍。历史窗口固定 24 帧，继续加大膨胀率不会提供更多历史。这里增加层数只为测速。</li>
+</ul>
+<p>例如 MLP 的 4×256 用 <code>cfg['PPO'].update(policy_mlp_layers=4, policy_mlp_dim=256)</code>。TCN 的 4×64 用 <code>cfg['TCN']['channels'] = [64] * 4</code>，同时启用 TCN。</p>
+<h3>哪种规模最适合混合模式？</h3>
+<p>如果既可以用 CPU 也可以用 GPU，合理的参照是<strong>这两者中更快的那个</strong>。按 <code>1 − 混合时间 / min(CPU 时间, GPU 时间)</code> 排序，下面两个配置在各自的扫描范围内优势最大。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>网络</th>
+<th>规模</th>
+<th style="text-align: right;">CPU 秒</th>
+<th style="text-align: right;">混合秒</th>
+<th style="text-align: right;">GPU 秒</th>
+<th style="text-align: right;">比更快的单设备节省</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MLP</td>
+<td><strong>2×1,024</strong></td>
+<td style="text-align: right;">2.270</td>
+<td style="text-align: right;">0.780</td>
+<td style="text-align: right;">2.346</td>
+<td style="text-align: right;"><strong>65.6%</strong></td>
+</tr>
+<tr>
+<td>TCN</td>
+<td><strong>4×64</strong></td>
+<td style="text-align: right;">4.760</td>
+<td style="text-align: right;">2.744</td>
+<td style="text-align: right;">4.445</td>
+<td style="text-align: right;"><strong>38.3%</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>如果只和 CPU 比，节省最多的分别是 MLP 2×2,048（79.5%）和 TCN 4×256（76.4%）。后者的 CPU 计时波动较大，三次在 33.35–42.33 秒之间，全机 CPU 占用中位数为 39%，这个百分比只适合作量级参考。只看混合模式本身的绝对时间，则 MLP 2×128 和 TCN 1×32 最短。请先按任务需求选择网络，再选设备。</p>
+<p><a class="plot" href="results/crossover.png"><img alt="固定深度、改变宽度时三种设备的单次迭代时间" src="results/crossover.png" /></a></p>
+<p><strong>混合没有一直超过纯 GPU。</strong> 39 组中有 37 组混合对 GPU 三次全胜，另外两组三次全负。MLP 两层从 2,048 加宽到 4,096 时，混合从 1.540 秒变为 8.800 秒，GPU 从 2.331 秒变为 4.735 秒。TCN 四块从 128 加宽到 256 通道时，混合从 4.617 秒变为 9.316 秒，GPU 从 4.909 秒变为 5.402 秒。两组最宽网络里，单看混合采样耗时就已经超过了纯 GPU 完成整次迭代的时间。图中连线仅用于表示趋势，两个实测点之间的精确交点尚未测量。</p>
+<h3>为什么不能只按层数决定</h3>
+<p>把单次迭代拆成 <code>采样时间 + 更新阶段时间</code>。混合与 CPU 的策略推理都用 CPU。换成混合模式后，整批计算转到 GPU 节省的时间，需要足以抵消数据传输、GPU 调用和权重同步。下表用三个配置说明这个差别。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>同一环境下的配置</th>
+<th style="text-align: right;">CPU 采样</th>
+<th style="text-align: right;">混合采样</th>
+<th style="text-align: right;">CPU 更新</th>
+<th style="text-align: right;">混合更新</th>
+<th>主要差别</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LunarLander · MLP 2×128</td>
+<td style="text-align: right;">0.310</td>
+<td style="text-align: right;">0.294</td>
+<td style="text-align: right;">0.091</td>
+<td style="text-align: right;">0.185</td>
+<td>小网络的更新耗时增加约 0.09 秒</td>
+</tr>
+<tr>
+<td>LunarLander · MLP 4×256</td>
+<td style="text-align: right;">0.431</td>
+<td style="text-align: right;">0.432</td>
+<td style="text-align: right;">0.484</td>
+<td style="text-align: right;">0.261</td>
+<td>采样几乎没变，更新节省约 0.22 秒</td>
+</tr>
+<tr>
+<td>MultiRoom · TCN 4×32</td>
+<td style="text-align: right;">2.246</td>
+<td style="text-align: right;">2.218</td>
+<td style="text-align: right;">4.000</td>
+<td style="text-align: right;">0.741</td>
+<td>更新节省约 3.26 秒</td>
+</tr>
+</tbody>
+</table></div>
+<p>分项单位也是秒。各分项分别取中位数，和总用时的中位数可能略有不同。混合更新一栏包含整批旧概率计算和双向同步。</p>
+<p>纯 GPU 仍需每一步把动作送回 CPU 环境，再把新观测交给 GPU。小网络单条输入的计算量小，逐步同步的成本很明显。网络足够宽时，CPU 每步都要读大量参数，混合模式还要在每批末同步权重。这一成本会改变设备排序。向量采样、不同的环境步耗时、不同的批量或 CUDA Graph 都可能改变分界。</p></section>
+<section id="part-4"><h2>4. 测量口径</h2>
+<ul>
+<li>使用 Intel Core Ultra 9 275HX、RTX 5070 Laptop GPU、约 64 GB 内存，PyTorch 2.9.1+cu130。每次仅运行一个测速任务，PyTorch 内部和算子间线程数都设为 1。所有模式均打开 <code>use_speed</code>。CPU 模式的优化包括可用的推理缓存、GAE 递推及 Adam 加速，混合模式只有采样侧使用 CPU 优化。</li>
+<li>每个环境、网络和设备组合先用单独实例预热 256 步和 1 个小批。随后用种子 0、1、2 分别从新初始化的网络做一次完整迭代，每个种子轮换三种模式的执行顺序。第一次 Adam 状态分配计入耗时。每次迭代更新 6 轮，每个小批 256 条，共 48 个梯度步。</li>
+<li>计时从开始采样到更新结束，含真实的 reset、step、组批、批末估值、GAE、反向传播、参数更新与设备同步。更新前后显式等待 CUDA 完成。建环境、建模、预热、写盘、在线评估、固定 30 回合复评均不计。训练后期回合长度和模型状态都会改变，因此这些时间不能直接当作完整训练的用时，不能推导回报高低。</li>
+<li>每种模式按三次总秒数取中位数。节省比例为 <code>1 − 混合秒数 / 参照秒数</code>，加速倍数为 <code>参照秒数 / 混合秒数</code>。胜次按相同种子逐一比较。三次足以找出大差距，小差异仍需复测。</li>
+<li>每次记录首批缓冲区动作字节的 SHA-256 前 16 位，汇总时核对 CPU 和混合模式的动作摘要，主表 117 对全部一致。GPU 的随机数流不同，使用同一个种子也可能经历不同的轨迹。不同设备处理的是相同步数，不能假设三者使用逐项相同的样本。</li>
+<li><code>rss_end_mib</code> 是进程在该次结束时的驻留内存，含之前的缓存。<code>gpu_peak_mib</code> 是重置峰值后 PyTorch 记录的显存峰值，不含驱动及其他程序。进程已初始化 CUDA，CPU 行也可能显示少量占用。<code>system_cpu_pct</code> 是全机占用。<code>cpu_mhz</code> 在本机读到固定的 2,700 MHz，无法反映实时睿频，未锁频。</li>
+<li>首轮前十组的全机 CPU 占用中位数为 34.4%，最高为 100%。因此完整重跑了五个环境的 MLP 和 TCN，90 次复测的中位数为 10.6%，最高为 23.7%。主表统一采用这十组复测，其余使用原始测量。例子是 Humanoid MLP，首轮看起来混合节约 4.3%，复测却多花 5.0%。首轮保留在 <code>results/raw.csv</code>，复测在 <code>results/recheck/raw.csv</code>。</li>
+</ul></section>
+<section id="part-5"><h2>5. 正确性和适用范围</h2>
+<p>在混合模式下，普通 PPO、Trick 和 TCN 都做了离散与连续动作的短程对照。固定种子后开关 <code>use_speed</code>，首批动作和更新后参数逐项一致。采样副本只在更新和恢复后接收学习端参数，每组计时后也检查了两端参数是否相等。</p>
+<p>断点对照覆盖了纯 GPU 的 CartPole、混合双环境的 CartPole、带 ObsRMS、RewardRMS 和 AdaptiveKL 的 Pendulum，以及带 TCN 的 LunarLander 和 Humanoid。固定同一设备模式，短程连续训练与中断恢复结果一致。没有比较跨设备长程收敛回报，也没有测多训练进程共用显卡时的吞吐量。</p></section>
+<section id="part-6"><h2>6. 复现</h2>
+<p>从 <code>PPO_reconstruct_file</code> 目录执行。下列命令写入新的 <code>logs/local</code>，保留随文数据。依赖当前训练环境、CUDA 版 PyTorch、psutil、Matplotlib 以及各环境依赖。单独复测可用 <code>--cases 1 2</code> 选取 <a href="results/tables.md">分项表</a> 中的编号，完整绘图需有对应数据。</p>
+<pre><code class="language-powershell">$python = 'experience/benchmark/.venv/Scripts/python.exe'
+$dir = 'experience/device_benchmark'
+&amp; $python -B &quot;$dir/measure.py&quot; --out &quot;$dir/logs/local&quot;
+&amp; $python -B &quot;$dir/report.py&quot; --folder &quot;$dir/logs/local&quot;
+</code></pre>
+<p>要重建本文图表，使用保存的全量数据和五环境复测数据。</p>
+<pre><code class="language-powershell">&amp; $python -B &quot;$dir/report.py&quot; --folder &quot;$dir/results&quot; --repeat &quot;$dir/results/recheck&quot;
+&amp; $python -B -m unittest experience.device_benchmark.test_devices test_checkpoint.ResumeTests.test_device_resume experience.tcn_ppo.test_tcn.TCNTests.test_hybrid_resume
+</code></pre>
+<p><a href="measure.py">measure.py</a> 调用主 PPO 测 MLP，用 TCN 版 PPO 测时序分支和 Seaquest CNN。两种图像方案都输入灰度 4×84×84，CNN 使用三层卷积，MLP84 展平为 28,224 个特征。<a href="report.py">report.py</a> 只读计时并出表绘图。<a href="test_devices.py">test_devices.py</a> 检查设备选择、采样模型同步、训练入口、评估与各算法的短程更新。没有可用 CUDA 时，相关测试标记为跳过。</p>
+<p>更新本文或 <code>results/summary.csv</code> 后，运行 <code>&amp; $python -B "$dir/build_page.py"</code> 重新生成交互报告。生成时需要 Python 的 <code>Markdown</code> 包。生成后可直接打开 <code>index.html</code>，无需启动服务器。</p></section>
+    <section id="files"><h2>数据与源码</h2>
+      <p><a href="results/tables.md">各环境与网络规模的完整计时表</a> · <a href="results/summary.csv">三次计时汇总</a> · <a href="results/raw.csv">首轮原始数据</a> · <a href="results/recheck/raw.csv">五环境复测</a> · <a href="results/machine.json">设备信息</a></p>
+      <p><a href="README.md">阅读 Markdown 原文</a> · <a href="measure.py">测速脚本</a> · <a href="report.py">图表脚本</a> · <a href="build_page.py">网页生成脚本</a></p>
+    </section>
+  </article>
+</div>
+</main>
+<footer><a href="../../../index.html#experiments">← 返回 FreeRL 实验目录</a><a href="#top">回到顶部 ↑</a></footer>
+<script>
+const rows = [{"case":"1","env":"LunarLander-v3","arch":"P4","depth":"2","width":"128","parameters":"35973","cpu_total_s":"0.4010108000366017","cpu_rollout_s":"0.3104843000182882","cpu_learn_s":"0.09052650001831353","cpu_rss_end_mib":"1825.3","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"13.3","cpu_min":"0.3804456000216305","cpu_max":"0.40629439998883754","hybrid_total_s":"0.47892570006661117","hybrid_rollout_s":"0.29422520007938147","hybrid_learn_s":"0.1847004999872297","hybrid_rss_end_mib":"1824.7","hybrid_gpu_peak_mib":"20.5","hybrid_system_cpu_pct":"9.9","hybrid_min":"0.47429139993619174","hybrid_max":"0.48628320009447634","cuda_total_s":"2.2053243999835104","cuda_rollout_s":"2.0457166000269353","cuda_learn_s":"0.16687830002047122","cuda_rss_end_mib":"1822.2","cuda_gpu_peak_mib":"23.5","cuda_system_cpu_pct":"13.5","cuda_min":"2.1777184000238776","cuda_max":"2.3349193999310955","cpu_ratio":"0.8373131781836458","cpu_saving":"-19.42962633996339","cpu_wins":"0","cuda_ratio":"4.6047317980154","cuda_saving":"78.28320858055204","cuda_wins":"3"},{"case":"2","env":"LunarLander-v3","arch":"TCN","depth":"4","width":"32","parameters":"51757","cpu_total_s":"2.521376100019552","cpu_rollout_s":"1.565716400044039","cpu_learn_s":"0.9556596999755129","cpu_rss_end_mib":"1996.2","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"11.3","cpu_min":"2.492486900067888","cpu_max":"2.5228475000476465","hybrid_total_s":"1.891212899936363","hybrid_rollout_s":"1.5477540999418125","hybrid_learn_s":"0.3365534000331536","hybrid_rss_end_mib":"1994.8","hybrid_gpu_peak_mib":"38.6","hybrid_system_cpu_pct":"13.2","hybrid_min":"1.862413499969989","hybrid_max":"1.9593791000079364","cuda_total_s":"4.064035199931823","cuda_rollout_s":"3.7961045999545604","cuda_learn_s":"0.2748717999784276","cuda_rss_end_mib":"1970.2","cuda_gpu_peak_mib":"49.0","cuda_system_cpu_pct":"11.5","cuda_min":"4.046590700047091","cuda_max":"4.094082499970682","cpu_ratio":"1.3332058490635257","cpu_saving":"24.992828324116424","cpu_wins":"3","cuda_ratio":"2.1489041239453117","cuda_saving":"53.46465257072356","cuda_wins":"3"},{"case":"3","env":"BipedalWalker-v3","arch":"P4","depth":"2","width":"128","parameters":"40073","cpu_total_s":"0.6462242000270635","cpu_rollout_s":"0.5565003000665456","cpu_learn_s":"0.08972389996051788","cpu_rss_end_mib":"2039.0","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"8.4","cpu_min":"0.6255595999537036","cpu_max":"0.6741281000431627","hybrid_total_s":"0.7228341000154614","hybrid_rollout_s":"0.5530653999885544","hybrid_learn_s":"0.1741636999649927","hybrid_rss_end_mib":"2038.2","hybrid_gpu_peak_mib":"20.7","hybrid_system_cpu_pct":"7.8","hybrid_min":"0.7223065999569371","hybrid_max":"0.7272290999535471","cuda_total_s":"2.8599391999887303","cuda_rollout_s":"2.7029594999039546","cuda_learn_s":"0.1569797000847757","cuda_rss_end_mib":"2035.4","cuda_gpu_peak_mib":"23.7","cuda_system_cpu_pct":"11.5","cuda_min":"2.596512599964626","cuda_max":"3.2164948999416083","cpu_ratio":"0.8940145463713468","cpu_saving":"-11.855003261281393","cpu_wins":"0","cuda_ratio":"3.9565637536020453","cuda_saving":"74.72554311580086","cuda_wins":"3"},{"case":"4","env":"BipedalWalker-v3","arch":"TCN","depth":"4","width":"32","parameters":"57393","cpu_total_s":"2.826913999975659","cpu_rollout_s":"1.8324410000350326","cpu_learn_s":"1.000000200001523","cpu_rss_end_mib":"2080.6","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"8.9","cpu_min":"2.816244799993001","cpu_max":"2.9432320001069456","hybrid_total_s":"2.233778399997391","hybrid_rollout_s":"1.8633499999996275","hybrid_learn_s":"0.37042839999776334","hybrid_rss_end_mib":"2078.6","hybrid_gpu_peak_mib":"42.5","hybrid_system_cpu_pct":"12.4","hybrid_min":"2.1198174000019208","hybrid_max":"2.4071502999868244","cuda_total_s":"4.766957100015134","cuda_rollout_s":"4.471923499950208","cuda_learn_s":"0.3141725000459701","cuda_rss_end_mib":"2057.3","cuda_gpu_peak_mib":"55.1","cuda_system_cpu_pct":"12.4","cuda_min":"4.726773000089452","cuda_max":"4.920949900057167","cpu_ratio":"1.2655301886610422","cpu_saving":"20.98173485232927","cpu_wins":"3","cuda_ratio":"2.1340331252288505","cuda_saving":"53.140371244576556","cuda_wins":"3"},{"case":"5","env":"Humanoid-v5","arch":"P4","depth":"2","width":"128","parameters":"124707","cpu_total_s":"0.9709848000202328","cpu_rollout_s":"0.832161600003019","cpu_learn_s":"0.14349419996142387","cpu_rss_end_mib":"2082.1","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"7.8","cpu_min":"0.943944500060752","cpu_max":"0.9899462000466883","hybrid_total_s":"1.0199164999648929","hybrid_rollout_s":"0.8374734000535682","hybrid_learn_s":"0.1752398000098765","hybrid_rss_end_mib":"2081.3","hybrid_gpu_peak_mib":"23.6","hybrid_system_cpu_pct":"8.6","hybrid_min":"0.9756062999367714","hybrid_max":"1.0268834000453353","cuda_total_s":"2.991471100016497","cuda_rollout_s":"2.823770200018771","cuda_learn_s":"0.16770089999772608","cuda_rss_end_mib":"2071.3","cuda_gpu_peak_mib":"28.7","cuda_system_cpu_pct":"11.4","cuda_min":"2.8045010999776423","cuda_max":"3.430813000071794","cpu_ratio":"0.9520238176886594","cpu_saving":"-5.039388870313988","cpu_wins":"0","cuda_ratio":"2.933054911965311","cuda_saving":"65.90585481640561","cuda_wins":"3"},{"case":"6","env":"Humanoid-v5","arch":"TCN","depth":"4","width":"32","parameters":"173573","cpu_total_s":"4.238909399951808","cpu_rollout_s":"2.199326000059955","cpu_learn_s":"2.0562825999222696","cpu_rss_end_mib":"2360.9","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"8.6","cpu_min":"4.106519800028764","cpu_max":"4.455960699939169","hybrid_total_s":"2.800945400027558","hybrid_rollout_s":"2.1915680000092834","hybrid_learn_s":"0.6093774000182748","hybrid_rss_end_mib":"2366.2","hybrid_gpu_peak_mib":"124.9","hybrid_system_cpu_pct":"10.6","hybrid_min":"2.603238199953921","hybrid_max":"2.8783556999405846","cuda_total_s":"5.160265500075184","cuda_rollout_s":"4.851702000014484","cuda_learn_s":"0.3005957000423223","cuda_rss_end_mib":"2251.1","cuda_gpu_peak_mib":"300.3","cuda_system_cpu_pct":"11.4","cuda_min":"5.003032600041479","cuda_max":"5.177755100070499","cpu_ratio":"1.5133852305404103","cpu_saving":"33.92297084576986","cpu_wins":"3","cuda_ratio":"1.8423299147582144","cuda_saving":"45.72090525212803","cuda_wins":"3"},{"case":"7","env":"MiniGrid-MultiRoom-N6-v0","arch":"P4","depth":"2","width":"128","parameters":"286216","cpu_total_s":"0.7906045999843627","cpu_rollout_s":"0.57026309997309","cpu_learn_s":"0.22034150001127273","cpu_rss_end_mib":"2290.6","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"7.3","cpu_min":"0.7773974000010639","cpu_max":"0.8001666000345722","hybrid_total_s":"0.7658415000187233","hybrid_rollout_s":"0.5683140000328422","hybrid_learn_s":"0.18212530005257577","hybrid_rss_end_mib":"2289.2","hybrid_gpu_peak_mib":"31.3","hybrid_system_cpu_pct":"8.6","hybrid_min":"0.7380175000289455","hybrid_max":"0.777595299994573","cuda_total_s":"2.402434599935077","cuda_rollout_s":"2.2299962999532","cuda_learn_s":"0.1709374999627471","cuda_rss_end_mib":"2278.2","cuda_gpu_peak_mib":"41.4","cuda_system_cpu_pct":"10.3","cuda_min":"2.3468002000590786","cuda_max":"2.410754399956204","cpu_ratio":"1.0323344973666666","cpu_saving":"3.1321725127995914","cpu_wins":"3","cuda_ratio":"3.136986700089173","cuda_saving":"68.12227479410183","cuda_wins":"3"},{"case":"8","env":"MiniGrid-MultiRoom-N6-v0","arch":"TCN","depth":"4","width":"32","parameters":"395798","cpu_total_s":"6.26422510005068","cpu_rollout_s":"2.246235999977216","cpu_learn_s":"4.000115300063044","cpu_rss_end_mib":"3030.9","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"7.6","cpu_min":"6.147376699955203","cpu_max":"6.343848399934359","hybrid_total_s":"3.0397004999686033","hybrid_rollout_s":"2.217934799962677","hybrid_learn_s":"0.7414879000280052","hybrid_rss_end_mib":"3045.6","hybrid_gpu_peak_mib":"311.8","hybrid_system_cpu_pct":"8.5","hybrid_min":"2.7994802000466734","hybrid_max":"3.045347600011155","cuda_total_s":"4.484480299986899","cuda_rollout_s":"4.179544999962673","cuda_learn_s":"0.307682300102897","cuda_rss_end_mib":"3019.2","cuda_gpu_peak_mib":"787.3","cuda_system_cpu_pct":"11.1","cuda_min":"4.407427700003609","cuda_max":"4.554271999979392","cpu_ratio":"2.0608033916878927","cpu_saving":"51.47523514210863","cpu_wins":"3","cuda_ratio":"1.4753033399287918","cuda_saving":"32.21732962061438","cuda_wins":"3"},{"case":"9","env":"MiniGrid-DistShift1-v0","arch":"P4","depth":"2","width":"128","parameters":"286216","cpu_total_s":"0.7737475000321865","cpu_rollout_s":"0.5423787999898195","cpu_learn_s":"0.2245130999945104","cpu_rss_end_mib":"2973.0","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"8.4","cpu_min":"0.7485336000099778","cpu_max":"0.7766816000221297","hybrid_total_s":"0.7362220999784768","hybrid_rollout_s":"0.543430499965325","hybrid_learn_s":"0.19037440000101924","hybrid_rss_end_mib":"2970.5","hybrid_gpu_peak_mib":"31.3","hybrid_system_cpu_pct":"11.6","hybrid_min":"0.7338048999663442","hybrid_max":"0.7367714000865817","cuda_total_s":"2.3521589000010863","cuda_rollout_s":"2.195397099945694","cuda_learn_s":"0.159956100047566","cuda_rss_end_mib":"2959.2","cuda_gpu_peak_mib":"41.4","cuda_system_cpu_pct":"10.5","cuda_min":"2.349675700068474","cuda_max":"2.4402367000002414","cpu_ratio":"1.050970216806595","cpu_saving":"4.849825046562184","cpu_wins":"3","cuda_ratio":"3.1949039563874146","cuda_saving":"68.70015456956855","cuda_wins":"3"},{"case":"10","env":"MiniGrid-DistShift1-v0","arch":"TCN","depth":"4","width":"32","parameters":"395798","cpu_total_s":"8.283008600003086","cpu_rollout_s":"2.75487930001691","cpu_learn_s":"5.46740880003199","cpu_rss_end_mib":"3036.2","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"14.8","cpu_min":"7.2914039000170305","cpu_max":"8.485438799951226","hybrid_total_s":"3.433238700032234","hybrid_rollout_s":"2.7547455000458285","hybrid_learn_s":"0.7169778000097722","hybrid_rss_end_mib":"3051.0","hybrid_gpu_peak_mib":"311.8","hybrid_system_cpu_pct":"15.1","hybrid_min":"3.113948700018227","hybrid_max":"3.6091620000079274","cuda_total_s":"5.8271451999899","cuda_rollout_s":"5.39503550005611","cuda_learn_s":"0.4229922000085935","cuda_rss_end_mib":"3024.6","cuda_gpu_peak_mib":"787.3","cuda_system_cpu_pct":"22.8","cuda_min":"5.717062899959274","cuda_max":"5.866451499983668","cpu_ratio":"2.412593275243378","cpu_saving":"58.5508253603533","cpu_wins":"3","cuda_ratio":"1.697273539394505","cuda_saving":"41.081977843315364","cuda_wins":"3"},{"case":"11","env":"CartPole-v1","arch":"P4","depth":"2","width":"128","parameters":"34691","cpu_total_s":"0.4038850999204442","cpu_rollout_s":"0.2922917000250891","cpu_learn_s":"0.10705290001351386","cpu_rss_end_mib":"2896.4","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"9.5","cpu_min":"0.3950013000285253","cpu_max":"0.4042111000744626","hybrid_total_s":"0.5105427999515086","hybrid_rollout_s":"0.30429749994073063","hybrid_learn_s":"0.206245300010778","hybrid_rss_end_mib":"2896.0","hybrid_gpu_peak_mib":"20.5","hybrid_system_cpu_pct":"12.8","hybrid_min":"0.4866374999983236","hybrid_max":"0.5257941999007016","cuda_total_s":"2.2982654999941587","cuda_rollout_s":"2.11296840000432","cuda_learn_s":"0.18564379995223135","cuda_rss_end_mib":"2895.9","cuda_gpu_peak_mib":"23.5","cuda_system_cpu_pct":"12.1","cuda_min":"2.2897291999543086","cuda_max":"2.41137909993995","cpu_ratio":"0.7910896010262121","cpu_saving":"-26.407931377531256","cpu_wins":"0","cuda_ratio":"4.5016118143521915","cuda_saving":"77.78573450487742","cuda_wins":"3"},{"case":"12","env":"Pendulum-v1","arch":"P4","depth":"2","width":"128","parameters":"34307","cpu_total_s":"0.4161788000492379","cpu_rollout_s":"0.3124971999786794","cpu_learn_s":"0.1043929000152275","cpu_rss_end_mib":"2864.8","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"9.4","cpu_min":"0.3989731000037864","cpu_max":"0.45289580000098795","hybrid_total_s":"0.5324182999320328","hybrid_rollout_s":"0.32158779993187636","hybrid_learn_s":"0.2099652000470087","hybrid_rss_end_mib":"2864.3","hybrid_gpu_peak_mib":"20.4","hybrid_system_cpu_pct":"15.0","hybrid_min":"0.5047894000308588","hybrid_max":"0.5371760999551043","cuda_total_s":"2.7102922999765724","cuda_rollout_s":"2.494410799932666","cuda_learn_s":"0.20406280003953725","cuda_rss_end_mib":"2861.2","cuda_gpu_peak_mib":"23.5","cuda_system_cpu_pct":"15.7","cuda_min":"2.6261333000147715","cuda_max":"2.7378176000202075","cpu_ratio":"0.7816763625562199","cpu_saving":"-27.930182861078624","cpu_wins":"0","cuda_ratio":"5.090531824925179","cuda_saving":"80.35568709926103","cuda_wins":"3"},{"case":"13","env":"LunarLander-v3","arch":"P4","depth":"1","width":"128","parameters":"2949","cpu_total_s":"0.4649439000058919","cpu_rollout_s":"0.3948549000779167","cpu_learn_s":"0.06893009995110333","cpu_rss_end_mib":"2863.1","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"14.4","cpu_min":"0.44241149991285056","cpu_max":"0.46697960002347827","hybrid_total_s":"0.5780857000499964","hybrid_rollout_s":"0.39345510001294315","hybrid_learn_s":"0.19594190001953393","hybrid_rss_end_mib":"2862.1","hybrid_gpu_peak_mib":"19.4","hybrid_system_cpu_pct":"16.2","hybrid_min":"0.5758326000068337","hybrid_max":"0.5955546000041068","cuda_total_s":"2.3570217000087723","cuda_rollout_s":"2.1767616999568418","cuda_learn_s":"0.1843768999679014","cuda_rss_end_mib":"2861.3","cuda_gpu_peak_mib":"22.4","cuda_system_cpu_pct":"16.6","cuda_min":"2.340274399961345","cuda_max":"2.4419626999879256","cpu_ratio":"0.8042819602105375","cpu_saving":"-24.334505742019786","cpu_wins":"0","cuda_ratio":"4.077287675175017","cuda_saving":"75.47389147720426","cuda_wins":"3"},{"case":"14","env":"LunarLander-v3","arch":"P4","depth":"4","width":"128","parameters":"102021","cpu_total_s":"0.647728499956429","cpu_rollout_s":"0.43849840003531426","cpu_learn_s":"0.22023049998097122","cpu_rss_end_mib":"2865.6","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"14.5","cpu_min":"0.6465375000843778","cpu_max":"0.6810299000935629","hybrid_total_s":"0.6898943999549374","hybrid_rollout_s":"0.4289699000073597","hybrid_learn_s":"0.24986840004567057","hybrid_rss_end_mib":"2864.3","hybrid_gpu_peak_mib":"20.8","hybrid_system_cpu_pct":"20.6","hybrid_min":"0.662223199964501","hybrid_max":"0.7066986999707296","cuda_total_s":"2.8245383999310434","cuda_rollout_s":"2.582807300030254","cuda_learn_s":"0.24173109990078956","cuda_rss_end_mib":"2861.2","cuda_gpu_peak_mib":"23.8","cuda_system_cpu_pct":"18.7","cuda_min":"2.7386659000767395","cuda_max":"2.960920999990776","cpu_ratio":"0.9388806460796572","cpu_saving":"-6.509810823723949","cpu_wins":"0","cuda_ratio":"4.094160497774061","cuda_saving":"75.57496828608242","cuda_wins":"3"},{"case":"15","env":"LunarLander-v3","arch":"P4","depth":"8","width":"128","parameters":"234117","cpu_total_s":"0.8254584999522194","cpu_rollout_s":"0.46893159998580813","cpu_learn_s":"0.3565268999664113","cpu_rss_end_mib":"2868.2","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"15.4","cpu_min":"0.8168943000491709","cpu_max":"0.8822842999361455","hybrid_total_s":"0.7933234000811353","hybrid_rollout_s":"0.4726072000339627","hybrid_learn_s":"0.3207162000471726","hybrid_rss_end_mib":"2864.7","hybrid_gpu_peak_mib":"23.1","hybrid_system_cpu_pct":"16.7","hybrid_min":"0.7722185000311583","hybrid_max":"0.8397634999128059","cuda_total_s":"3.15286939998623","cuda_rollout_s":"2.853936499916017","cuda_learn_s":"0.3136239000596106","cuda_rss_end_mib":"2862.0","cuda_gpu_peak_mib":"26.2","cuda_system_cpu_pct":"18.8","cuda_min":"3.1317357000662014","cuda_max":"3.3106384000275284","cpu_ratio":"1.0405069355924679","cpu_saving":"3.893000056689","cpu_wins":"2","cuda_ratio":"3.974254887305451","cuda_saving":"74.8380506948813","cuda_wins":"3"},{"case":"16","env":"LunarLander-v3","arch":"P4","depth":"1","width":"256","parameters":"5893","cpu_total_s":"0.46943389996886253","cpu_rollout_s":"0.3870480000041425","cpu_learn_s":"0.07548900006804615","cpu_rss_end_mib":"2864.9","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"18.5","cpu_min":"0.42769899999257177","cpu_max":"0.4889944000169635","hybrid_total_s":"0.5682374999159947","hybrid_rollout_s":"0.38192610000260174","hybrid_learn_s":"0.19508740003220737","hybrid_rss_end_mib":"2865.0","hybrid_gpu_peak_mib":"21.4","hybrid_system_cpu_pct":"20.3","hybrid_min":"0.5613350999774411","hybrid_max":"0.5927435000194237","cuda_total_s":"2.5066202000016347","cuda_rollout_s":"2.305930000031367","cuda_learn_s":"0.2006901999702677","cuda_rss_end_mib":"2860.9","cuda_gpu_peak_mib":"24.4","cuda_system_cpu_pct":"21.0","cuda_min":"2.453338799998164","cuda_max":"2.5289685999741778","cpu_ratio":"0.8261227040423436","cpu_saving":"-21.047393457031085","cpu_wins":"0","cuda_ratio":"4.411219253168262","cuda_saving":"77.33053057197799","cuda_wins":"3"},{"case":"17","env":"LunarLander-v3","arch":"P4","depth":"2","width":"256","parameters":"137477","cpu_total_s":"0.6159433000721037","cpu_rollout_s":"0.4028090999927372","cpu_learn_s":"0.21313420007936656","cpu_rss_end_mib":"2868.5","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"12.0","cpu_min":"0.6043777000159025","cpu_max":"0.628576899995096","hybrid_total_s":"0.6387527999468148","hybrid_rollout_s":"0.40423889993689954","hybrid_learn_s":"0.2189481999957934","hybrid_rss_end_mib":"2868.0","hybrid_gpu_peak_mib":"23.9","hybrid_system_cpu_pct":"14.6","hybrid_min":"0.6155437000561506","hybrid_max":"0.6563221999676898","cuda_total_s":"2.572863900102675","cuda_rollout_s":"2.361251800088212","cuda_learn_s":"0.21161210001446307","cuda_rss_end_mib":"2862.0","cuda_gpu_peak_mib":"26.9","cuda_system_cpu_pct":"14.5","cuda_min":"2.5360982000129297","cuda_max":"2.815008300007321","cpu_ratio":"0.9642905676865757","cpu_saving":"-3.7031817493657027","cpu_wins":"1","cuda_ratio":"4.027949310463926","cuda_saving":"75.17347109105444","cuda_wins":"3"},{"case":"18","env":"LunarLander-v3","arch":"P4","depth":"4","width":"256","parameters":"400645","cpu_total_s":"0.9148245999822393","cpu_rollout_s":"0.430986599996686","cpu_learn_s":"0.4838379999855533","cpu_rss_end_mib":"2871.4","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"14.6","cpu_min":"0.9066644000122324","cpu_max":"1.0025050999829546","hybrid_total_s":"0.6926964999875054","hybrid_rollout_s":"0.4321823000209406","hybrid_learn_s":"0.2605141999665648","hybrid_rss_end_mib":"2869.9","hybrid_gpu_peak_mib":"25.8","hybrid_system_cpu_pct":"13.2","hybrid_min":"0.6819873999338597","hybrid_max":"0.716282100067474","cuda_total_s":"2.7150864000432193","cuda_rollout_s":"2.4805158000672236","cuda_learn_s":"0.24691049999091774","cuda_rss_end_mib":"2864.4","cuda_gpu_peak_mib":"28.8","cuda_system_cpu_pct":"15.9","cuda_min":"2.7064585000043735","cuda_max":"2.755064200027846","cpu_ratio":"1.3206716072605256","cpu_saving":"24.280949593949085","cpu_wins":"3","cuda_ratio":"3.9195901814029566","cuda_saving":"74.487128660934","cuda_wins":"3"},{"case":"19","env":"LunarLander-v3","arch":"P4","depth":"8","width":"256","parameters":"926981","cpu_total_s":"1.4617669000290334","cpu_rollout_s":"0.5123488999670371","cpu_learn_s":"0.9494180000619963","cpu_rss_end_mib":"2881.9","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"11.0","cpu_min":"1.4319544999161735","cpu_max":"1.5875300999032333","hybrid_total_s":"0.8118067000759766","hybrid_rollout_s":"0.521091700065881","hybrid_learn_s":"0.29071500001009554","hybrid_rss_end_mib":"2871.5","hybrid_gpu_peak_mib":"35.8","hybrid_system_cpu_pct":"10.3","hybrid_min":"0.8043462000787258","hybrid_max":"0.8727559000253677","cuda_total_s":"3.03308039996773","cuda_rollout_s":"2.721430200035684","cuda_learn_s":"0.3018038999289274","cuda_rss_end_mib":"2865.6","cuda_gpu_peak_mib":"38.9","cuda_system_cpu_pct":"15.5","cuda_min":"2.881907599978149","cuda_max":"3.1820510999532416","cpu_ratio":"1.800634190247786","cpu_saving":"44.46401132356653","cpu_wins":"3","cuda_ratio":"3.736210109726694","cuda_saving":"73.23490995871347","cuda_wins":"3"},{"case":"20","env":"LunarLander-v3","arch":"P4","depth":"1","width":"512","parameters":"11781","cpu_total_s":"0.4461730000330135","cpu_rollout_s":"0.3586871000006795","cpu_learn_s":"0.08490000001620501","cpu_rss_end_mib":"2870.8","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"7.1","cpu_min":"0.4420015000505373","cpu_max":"0.4607343999668956","hybrid_total_s":"0.5298480000346899","hybrid_rollout_s":"0.3533287000609562","hybrid_learn_s":"0.17410150007344782","hybrid_rss_end_mib":"2869.7","hybrid_gpu_peak_mib":"25.4","hybrid_system_cpu_pct":"9.5","hybrid_min":"0.5253059000242501","hybrid_max":"0.545085999998264","cuda_total_s":"2.429603800061159","cuda_rollout_s":"2.235939000034705","cuda_learn_s":"0.18515350006055087","cuda_rss_end_mib":"2861.6","cuda_gpu_peak_mib":"28.4","cuda_system_cpu_pct":"15.9","cuda_min":"2.3766228000167757","cuda_max":"2.4674050000030547","cpu_ratio":"0.8420773504925978","cpu_saving":"-18.753936252414437","cpu_wins":"0","cuda_ratio":"4.585473192126967","cuda_saving":"78.19199986346118","cuda_wins":"3"},{"case":"21","env":"LunarLander-v3","arch":"P4","depth":"2","width":"512","parameters":"537093","cpu_total_s":"0.9742595000425354","cpu_rollout_s":"0.41678199998568743","cpu_learn_s":"0.5689623999642208","cpu_rss_end_mib":"2883.4","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"14.4","cpu_min":"0.9685613999608904","cpu_max":"1.0824886000482365","hybrid_total_s":"0.6709106999915093","hybrid_rollout_s":"0.43303210008889437","hybrid_learn_s":"0.23787859990261495","hybrid_rss_end_mib":"2877.1","hybrid_gpu_peak_mib":"31.4","hybrid_system_cpu_pct":"9.6","hybrid_min":"0.6083215000107884","hybrid_max":"0.6853761000093073","cuda_total_s":"2.6796606000280008","cuda_rollout_s":"2.463464100030251","cuda_learn_s":"0.21619649999774992","cuda_rss_end_mib":"2869.2","cuda_gpu_peak_mib":"34.4","cuda_system_cpu_pct":"13.3","cuda_min":"2.649422400048934","cuda_max":"2.681421900051646","cpu_ratio":"1.4521448235284742","cpu_saving":"31.13634509468802","cpu_wins":"3","cuda_ratio":"3.9940644858725807","cuda_saving":"74.96284790751118","cuda_wins":"3"},{"case":"22","env":"LunarLander-v3","arch":"P4","depth":"4","width":"512","parameters":"1587717","cpu_total_s":"2.038164700032212","cpu_rollout_s":"0.5725198000436649","cpu_learn_s":"1.465644899988547","cpu_rss_end_mib":"2907.0","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"7.5","cpu_min":"1.988829700043425","cpu_max":"2.063037300016731","hybrid_total_s":"0.8266731000039726","hybrid_rollout_s":"0.5605039999354631","hybrid_learn_s":"0.27131089998874813","hybrid_rss_end_mib":"2894.2","hybrid_gpu_peak_mib":"46.1","hybrid_system_cpu_pct":"9.2","hybrid_min":"0.8232831000350416","hybrid_max":"0.8668668000027537","cuda_total_s":"2.637922800029628","cuda_rollout_s":"2.4092034000204876","cuda_learn_s":"0.22871940000914037","cuda_rss_end_mib":"2878.1","cuda_gpu_peak_mib":"49.2","cuda_system_cpu_pct":"11.1","cuda_min":"2.609867399907671","cuda_max":"2.7274136999621987","cpu_ratio":"2.4655026273655416","cpu_saving":"59.44031902863848","cpu_wins":"3","cuda_ratio":"3.1910108119121707","cuda_saving":"68.66196766657889","cuda_wins":"3"},{"case":"23","env":"LunarLander-v3","arch":"P4","depth":"8","width":"512","parameters":"3688965","cpu_total_s":"4.567899000016041","cpu_rollout_s":"0.7975017999997362","cpu_learn_s":"3.7397915999172255","cpu_rss_end_mib":"2915.0","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"13.5","cpu_min":"4.220995799987577","cpu_max":"4.586390100070275","hybrid_total_s":"1.2411078999284655","hybrid_rollout_s":"0.8364237000932917","hybrid_learn_s":"0.40276879991870373","hybrid_rss_end_mib":"2868.8","hybrid_gpu_peak_mib":"82.2","hybrid_system_cpu_pct":"9.1","hybrid_min":"1.2240290000336245","hybrid_max":"1.2469053999520838","cuda_total_s":"3.085137600079179","cuda_rollout_s":"2.7901374000357464","cuda_learn_s":"0.2950002000434324","cuda_rss_end_mib":"2865.2","cuda_gpu_peak_mib":"85.2","cuda_system_cpu_pct":"13.8","cuda_min":"3.0535309000406414","cuda_max":"3.354321699938737","cpu_ratio":"3.6805011073407266","cpu_saving":"72.82978673731387","cpu_wins":"3","cuda_ratio":"2.485793217702505","cuda_saving":"59.77139237171746","cuda_wins":"3"},{"case":"24","env":"LunarLander-v3","arch":"TCN","depth":"1","width":"32","parameters":"39085","cpu_total_s":"1.0298105000983924","cpu_rollout_s":"0.7333385000238195","cpu_learn_s":"0.2988045000238344","cpu_rss_end_mib":"2877.3","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"10.7","cpu_min":"1.006572199985385","cpu_max":"1.0447182999923825","hybrid_total_s":"0.9995873000007123","hybrid_rollout_s":"0.7292846000054851","hybrid_learn_s":"0.27856400003656745","hybrid_rss_end_mib":"2877.7","hybrid_gpu_peak_mib":"25.2","hybrid_system_cpu_pct":"9.0","hybrid_min":"0.9724434000672773","hybrid_max":"1.0189864999847487","cuda_total_s":"3.5310933999717236","cuda_rollout_s":"3.2961482000537217","cuda_learn_s":"0.24143570009618998","cuda_rss_end_mib":"2846.5","cuda_gpu_peak_mib":"47.0","cuda_system_cpu_pct":"11.9","cuda_min":"3.484998600091785","cuda_max":"3.5586495000170544","cpu_ratio":"1.0302356783621187","cpu_saving":"2.9348312232971407","cpu_wins":"3","cuda_ratio":"3.5325512838840663","cuda_saving":"71.6918476297252","cuda_wins":"3"},{"case":"25","env":"LunarLander-v3","arch":"TCN","depth":"2","width":"32","parameters":"43309","cpu_total_s":"1.6063576999586076","cpu_rollout_s":"1.073119799955748","cpu_learn_s":"0.5197524999966845","cpu_rss_end_mib":"2872.6","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"9.2","cpu_min":"1.5751530999550596","cpu_max":"1.6077693999977782","hybrid_total_s":"1.3601959999650717","hybrid_rollout_s":"1.0700972999911755","hybrid_learn_s":"0.29382130003068596","hybrid_rss_end_mib":"2883.0","hybrid_gpu_peak_mib":"29.9","hybrid_system_cpu_pct":"9.0","hybrid_min":"1.348476400016807","hybrid_max":"1.4143458999460563","cuda_total_s":"3.8401369000785053","cuda_rollout_s":"3.571031100000255","cuda_learn_s":"0.26910580007825047","cuda_rss_end_mib":"2848.0","cuda_gpu_peak_mib":"47.5","cuda_system_cpu_pct":"12.5","cuda_min":"3.757186000002548","cuda_max":"3.9509946000762284","cpu_ratio":"1.1809751682844656","cpu_saving":"15.32421452581072","cpu_wins":"3","cuda_ratio":"2.823223197375316","cuda_saving":"64.57949194630888","cuda_wins":"3"},{"case":"26","env":"LunarLander-v3","arch":"TCN","depth":"6","width":"32","parameters":"60205","cpu_total_s":"3.9259154999163","cpu_rollout_s":"2.3089896999299526","cpu_learn_s":"1.6169257999863476","cpu_rss_end_mib":"2886.9","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"9.1","cpu_min":"3.888302500010468","cpu_max":"4.0499703999375924","hybrid_total_s":"2.808582700090483","hybrid_rollout_s":"2.356565700029023","hybrid_learn_s":"0.45145239995326847","hybrid_rss_end_mib":"2901.6","hybrid_gpu_peak_mib":"51.7","hybrid_system_cpu_pct":"7.9","hybrid_min":"2.760935900034383","hybrid_max":"2.8088244000682607","cuda_total_s":"5.252131400047801","cuda_rollout_s":"4.888936799950898","cuda_learn_s":"0.3687222000444308","cuda_rss_end_mib":"2847.9","cuda_gpu_peak_mib":"55.8","cuda_system_cpu_pct":"10.3","cuda_min":"5.190813000081107","cuda_max":"5.327410499914549","cpu_ratio":"1.3978279862614766","cpu_saving":"28.460439351016053","cpu_wins":"3","cuda_ratio":"1.8700291075205284","cuda_saving":"46.5248965388619","cuda_wins":"3"},{"case":"27","env":"LunarLander-v3","arch":"TCN","depth":"8","width":"32","parameters":"68653","cpu_total_s":"5.796142400009558","cpu_rollout_s":"3.0117378000868484","cpu_learn_s":"2.68191519996617","cpu_rss_end_mib":"2958.4","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"13.5","cpu_min":"5.315764800063334","cpu_max":"5.809867299976759","hybrid_total_s":"3.7924650999484584","hybrid_rollout_s":"3.187431100057438","hybrid_learn_s":"0.5966712000081316","hybrid_rss_end_mib":"2931.9","hybrid_gpu_peak_mib":"77.4","hybrid_system_cpu_pct":"9.1","hybrid_min":"3.4270513999508694","hybrid_max":"3.8603351999772713","cuda_total_s":"6.952503000036813","cuda_rollout_s":"6.486799200065434","cuda_learn_s":"0.46570379997137934","cuda_rss_end_mib":"2901.8","cuda_gpu_peak_mib":"81.4","cuda_system_cpu_pct":"12.5","cuda_min":"6.283394900034182","cuda_max":"7.00095700006932","cpu_ratio":"1.5283311110993032","cpu_saving":"34.56915240829479","cpu_wins":"3","cuda_ratio":"1.8332411286082242","cuda_saving":"45.45180203549172","cuda_wins":"3"},{"case":"28","env":"LunarLander-v3","arch":"TCN","depth":"4","width":"16","parameters":"40285","cpu_total_s":"1.9136924999766052","cpu_rollout_s":"1.3266112999990582","cpu_learn_s":"0.5968661999795586","cpu_rss_end_mib":"2949.3","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"11.3","cpu_min":"1.8702381999464706","cpu_max":"1.9765802999027073","hybrid_total_s":"1.70381700003054","hybrid_rollout_s":"1.3266147000249475","hybrid_learn_s":"0.3772023000055924","hybrid_rss_end_mib":"2947.5","hybrid_gpu_peak_mib":"29.1","hybrid_system_cpu_pct":"10.6","hybrid_min":"1.6079867999069393","hybrid_max":"1.741728900000453","cuda_total_s":"4.72692319995258","cuda_rollout_s":"4.383936000056565","cuda_learn_s":"0.3239325999747962","cuda_rss_end_mib":"2924.2","cuda_gpu_peak_mib":"43.0","cuda_system_cpu_pct":"15.1","cuda_min":"4.699588500079699","cuda_max":"4.740971699939109","cpu_ratio":"1.1231796020008624","cpu_saving":"10.967044075713883","cpu_wins":"3","cuda_ratio":"2.7743139080475503","cuda_saving":"63.955052198698034","cuda_wins":"3"},{"case":"29","env":"LunarLander-v3","arch":"TCN","depth":"4","width":"64","parameters":"96205","cpu_total_s":"4.7596771999960765","cpu_rollout_s":"2.3396688000066206","cpu_learn_s":"2.420008399989456","cpu_rss_end_mib":"2975.1","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"11.5","cpu_min":"4.4814790999516845","cpu_max":"4.933689399971627","hybrid_total_s":"2.7443433000007644","hybrid_rollout_s":"2.2895292999455705","hybrid_learn_s":"0.4548140000551939","hybrid_rss_end_mib":"2965.2","hybrid_gpu_peak_mib":"57.6","hybrid_system_cpu_pct":"8.5","hybrid_min":"2.736562000005506","hybrid_max":"2.809627000009641","cuda_total_s":"4.44495149992872","cuda_rollout_s":"4.150949799921364","cuda_learn_s":"0.2940017000073567","cuda_rss_end_mib":"2948.7","cuda_gpu_peak_mib":"103.2","cuda_system_cpu_pct":"14.4","cuda_min":"4.38469749991782","cuda_max":"4.707847199984826","cpu_ratio":"1.734359254541788","cpu_saving":"42.341818894713555","cpu_wins":"3","cuda_ratio":"1.6196776474457413","cuda_saving":"38.25931958886901","cuda_wins":"3"},{"case":"30","env":"LunarLander-v3","arch":"TCN","depth":"4","width":"128","parameters":"271117","cpu_total_s":"10.236095900065266","cpu_rollout_s":"3.8310207000467926","cpu_learn_s":"6.406529100029729","cpu_rss_end_mib":"3044.9","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"8.7","cpu_min":"10.226106100017205","cpu_max":"10.699597799917683","hybrid_total_s":"4.617432400002144","hybrid_rollout_s":"3.9022367999423295","hybrid_learn_s":"0.7490936999674886","hybrid_rss_end_mib":"3002.1","hybrid_gpu_peak_mib":"97.0","hybrid_system_cpu_pct":"13.2","hybrid_min":"4.575535600073636","hybrid_max":"4.754654000047594","cuda_total_s":"4.909431800013408","cuda_rollout_s":"4.53371640003752","cuda_learn_s":"0.37571539997588843","cuda_rss_end_mib":"2997.5","cuda_gpu_peak_mib":"184.1","cuda_system_cpu_pct":"14.7","cuda_min":"4.802040399983525","cuda_max":"4.952095499960706","cpu_ratio":"2.216837197239858","cpu_saving":"54.8906883534307","cpu_wins":"3","cuda_ratio":"1.063238478599303","cuda_saving":"5.947722911854414","cuda_wins":"3"},{"case":"31","env":"LunarLander-v3","arch":"P4","depth":"2","width":"1024","parameters":"2122757","cpu_total_s":"2.2698156000114977","cpu_rollout_s":"0.5300856999820098","cpu_learn_s":"1.7449285000329837","cpu_rss_end_mib":"3036.8","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"10.8","cpu_min":"2.2677900000708178","cpu_max":"2.2750142000149935","hybrid_total_s":"0.7798821000615135","hybrid_rollout_s":"0.526080199982971","hybrid_learn_s":"0.25380190007854253","hybrid_rss_end_mib":"3027.9","hybrid_gpu_peak_mib":"54.8","hybrid_system_cpu_pct":"7.9","hybrid_min":"0.7601297000655904","hybrid_max":"0.7878596999216825","cuda_total_s":"2.345885500079021","cuda_rollout_s":"2.1416773000964895","cuda_learn_s":"0.19350099994335324","cuda_rss_end_mib":"3015.8","cuda_gpu_peak_mib":"57.8","cuda_system_cpu_pct":"11.3","cuda_min":"2.2762314999708906","cuda_max":"2.346356299938634","cpu_ratio":"2.910459926997254","cpu_saving":"65.6411692624915","cpu_wins":"3","cuda_ratio":"3.008000183481565","cuda_saving":"66.75532117679046","cuda_wins":"3"},{"case":"32","env":"LunarLander-v3","arch":"P4","depth":"4","width":"1024","parameters":"6321157","cpu_total_s":"5.949743499979377","cpu_rollout_s":"0.899321399978362","cpu_learn_s":"5.073998200008646","cpu_rss_end_mib":"3034.2","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"11.4","cpu_min":"5.742916399962269","cpu_max":"6.037106400006451","hybrid_total_s":"1.2629322001012042","hybrid_rollout_s":"0.8813125001033768","hybrid_learn_s":"0.3816196999978274","hybrid_rss_end_mib":"2989.8","hybrid_gpu_peak_mib":"125.9","hybrid_system_cpu_pct":"8.4","hybrid_min":"1.2519156999187544","hybrid_max":"1.2952521999832243","cuda_total_s":"2.480838599964045","cuda_rollout_s":"2.2460086999926716","cuda_learn_s":"0.24332859995774925","cuda_rss_end_mib":"2965.7","cuda_gpu_peak_mib":"129.0","cuda_system_cpu_pct":"13.3","cuda_min":"2.46049009996932","cuda_max":"2.5582366000162438","cpu_ratio":"4.711055351587835","cpu_saving":"78.77333367218971","cpu_wins":"3","cuda_ratio":"1.9643482047296321","cuda_saving":"49.09252862642865","cuda_wins":"3"},{"case":"33","env":"LunarLander-v3","arch":"P4","depth":"2","width":"2048","parameters":"8439813","cpu_total_s":"7.5322540999623016","cpu_rollout_s":"1.1719609999563545","cpu_learn_s":"6.354611900052987","cpu_rss_end_mib":"3005.5","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"10.5","cpu_min":"7.522135699982755","cpu_max":"7.542311599943787","hybrid_total_s":"1.5404041999718174","hybrid_rollout_s":"1.041818399913609","hybrid_learn_s":"0.4985858000582084","hybrid_rss_end_mib":"2998.9","hybrid_gpu_peak_mib":"162.3","hybrid_system_cpu_pct":"7.2","hybrid_min":"1.4949139000382274","hybrid_max":"1.6242479999782518","cuda_total_s":"2.330966699984856","cuda_rollout_s":"2.088691300014034","cuda_learn_s":"0.24488490005023777","cuda_rss_end_mib":"2998.9","cuda_gpu_peak_mib":"165.3","cuda_system_cpu_pct":"16.1","cuda_min":"2.275272600003518","cuda_max":"2.3708351999521255","cpu_ratio":"4.889790679680118","cpu_saving":"79.54922683795907","cpu_wins":"3","cuda_ratio":"1.513217569795968","cuda_saving":"33.915649675225936","cuda_wins":"3"},{"case":"34","env":"ALE/Seaquest-v5","arch":"P4","depth":"2","width":"128","parameters":"7261075","cpu_total_s":"6.221430900041014","cpu_rollout_s":"1.8841988999629393","cpu_learn_s":"4.337232000078075","cpu_rss_end_mib":"3293.4","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"10.0","cpu_min":"6.18259790004231","cpu_max":"6.344230999937281","hybrid_total_s":"2.3705004000803456","hybrid_rollout_s":"1.8573313999222592","hybrid_learn_s":"0.513421600102447","hybrid_rss_end_mib":"3236.7","hybrid_gpu_peak_mib":"403.8","hybrid_system_cpu_pct":"8.2","hybrid_min":"2.277683199965395","hybrid_max":"2.475933299981989","cuda_total_s":"3.105508300010115","cuda_rollout_s":"2.86043979995884","cuda_learn_s":"0.2454163000220433","cuda_rss_end_mib":"3048.7","cuda_gpu_peak_mib":"627.0","cuda_system_cpu_pct":"11.8","cuda_min":"3.0110264000250027","cuda_max":"3.494265799992718","cpu_ratio":"2.6245221894204893","cpu_saving":"61.897826429853644","cpu_wins":"3","cuda_ratio":"1.3100644487994422","cuda_saving":"23.66787749133935","cuda_wins":"3"},{"case":"35","env":"ALE/Seaquest-v5","arch":"CNN","depth":"0","width":"0","parameters":"480307","cpu_total_s":"8.042334800004028","cpu_rollout_s":"1.7974124000174925","cpu_learn_s":"6.244922399986535","cpu_rss_end_mib":"3365.5","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"10.8","cpu_min":"7.765969899948686","cpu_max":"8.12856159999501","hybrid_total_s":"2.6037585000740364","hybrid_rollout_s":"1.7696673000464216","hybrid_learn_s":"0.8340912000276148","hybrid_rss_end_mib":"3355.2","hybrid_gpu_peak_mib":"730.6","hybrid_system_cpu_pct":"8.0","hybrid_min":"2.3839877999853343","hybrid_max":"2.6442620999878272","cuda_total_s":"3.864220799994655","cuda_rollout_s":"3.4630906999809667","cuda_learn_s":"0.4011301000136882","cuda_rss_end_mib":"3162.3","cuda_gpu_peak_mib":"953.8","cuda_system_cpu_pct":"11.1","cuda_min":"3.8419944000197574","cuda_max":"3.8884618999436498","cpu_ratio":"3.08874067997295","cpu_saving":"67.62434585448081","cpu_wins":"3","cuda_ratio":"1.4840933980185866","cuda_saving":"32.618796004678664","cuda_wins":"3"},{"case":"36","env":"LunarLander-v3","arch":"P4","depth":"2","width":"4096","parameters":"33656837","cpu_total_s":"33.96104449999984","cpu_rollout_s":"6.069250499946065","cpu_learn_s":"27.89179400005378","cpu_rss_end_mib":"2787.6","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"15.1","cpu_min":"31.910141599946655","cpu_max":"36.36931480001658","hybrid_total_s":"8.799945899983868","hybrid_rollout_s":"6.659722000011243","hybrid_learn_s":"1.664378899964504","hybrid_rss_end_mib":"2786.1","hybrid_gpu_peak_mib":"595.2","hybrid_system_cpu_pct":"18.2","hybrid_min":"7.1944911000318825","hybrid_max":"9.072595200035721","cuda_total_s":"4.734885699930601","cuda_rollout_s":"3.3771691999863833","cuda_learn_s":"1.3577164999442175","cuda_rss_end_mib":"2785.9","cuda_gpu_peak_mib":"598.2","cuda_system_cpu_pct":"19.6","cuda_min":"4.4952017000177875","cuda_max":"5.921741099911742","cpu_ratio":"3.859233327793765","cpu_saving":"74.08811763730085","cpu_wins":"3","cuda_ratio":"0.5380585010118393","cuda_saving":"-85.85339663242237","cuda_wins":"0"},{"case":"37","env":"LunarLander-v3","arch":"TCN","depth":"4","width":"256","parameters":"965005","cpu_total_s":"39.48003099998459","cpu_rollout_s":"8.124542400008067","cpu_learn_s":"32.021364300046116","cpu_rss_end_mib":"2986.9","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"39.0","cpu_min":"33.348669399973005","cpu_max":"42.33141689992044","hybrid_total_s":"9.315634800004773","hybrid_rollout_s":"7.5491591999307275","hybrid_learn_s":"1.7664756000740454","hybrid_rss_end_mib":"3039.5","hybrid_gpu_peak_mib":"181.2","hybrid_system_cpu_pct":"10.5","hybrid_min":"8.930301300017163","hybrid_max":"9.325119399931282","cuda_total_s":"5.402270199963823","cuda_rollout_s":"4.923418199992739","cuda_learn_s":"0.4788519999710843","cuda_rss_end_mib":"3035.9","cuda_gpu_peak_mib":"347.5","cuda_system_cpu_pct":"13.9","cuda_min":"5.159203000017442","cuda_max":"6.23033520008903","cpu_ratio":"4.2380397952015425","cpu_saving":"76.40418570084606","cpu_wins":"3","cuda_ratio":"0.5799143392741261","cuda_saving":"-72.43926081422502","cuda_wins":"0"},{"case":"38","env":"CartPole-v1","arch":"TCN","depth":"4","width":"32","parameters":"50023","cpu_total_s":"2.94104020006489","cpu_rollout_s":"1.85397989989724","cpu_learn_s":"1.0744463000446558","cpu_rss_end_mib":"1978.8","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"19.4","cpu_min":"2.542457899893634","cpu_max":"3.0603700999636203","hybrid_total_s":"2.144927499932237","hybrid_rollout_s":"1.688125199987553","hybrid_learn_s":"0.47628269996494055","hybrid_rss_end_mib":"1976.0","hybrid_gpu_peak_mib":"37.6","hybrid_system_cpu_pct":"16.6","hybrid_min":"2.0622212999733165","hybrid_max":"2.5087530000600964","cuda_total_s":"4.828228499973193","cuda_rollout_s":"4.5228222999721766","cuda_learn_s":"0.355928499950096","cuda_rss_end_mib":"1951.7","cuda_gpu_peak_mib":"47.3","cuda_system_cpu_pct":"18.0","cuda_min":"4.687802999978885","cuda_max":"5.298780599958263","cpu_ratio":"1.3711606570188521","cpu_saving":"27.069085968804096","cpu_wins":"3","cuda_ratio":"2.250998460379536","cuda_saving":"55.57526948146414","cuda_wins":"3"},{"case":"39","env":"Pendulum-v1","arch":"TCN","depth":"4","width":"32","parameters":"49509","cpu_total_s":"2.680661200080067","cpu_rollout_s":"1.6432651000795886","cpu_learn_s":"1.0373961000004783","cpu_rss_end_mib":"2055.3","cpu_gpu_peak_mib":"17.2","cpu_system_cpu_pct":"14.1","cpu_min":"2.4863110999576747","cpu_max":"2.929827000014484","hybrid_total_s":"1.8589961000252515","hybrid_rollout_s":"1.4985754999797791","hybrid_learn_s":"0.3604206000454724","hybrid_rss_end_mib":"2029.5","hybrid_gpu_peak_mib":"37.4","hybrid_system_cpu_pct":"8.8","hybrid_min":"1.8224433999275789","hybrid_max":"2.043179100030102","cuda_total_s":"5.162810400011949","cuda_rollout_s":"4.766607200028375","cuda_learn_s":"0.37117709999438375","cuda_rss_end_mib":"2028.9","cuda_gpu_peak_mib":"47.1","cuda_system_cpu_pct":"16.0","cuda_min":"4.596058700000867","cuda_max":"5.477945200051181","cpu_ratio":"1.441993988068966","cpu_saving":"30.651583274688853","cpu_wins":"3","cuda_ratio":"2.7772034594057624","cuda_saving":"63.992555294671504","cuda_wins":"3"}];
+const modes = [
+  {key:'cpu', name:'CPU', color:'#4874ad', light:'#90baf2'},
+  {key:'hybrid', name:'混合', color:'#008574', light:'#57dfbf'},
+  {key:'cuda', name:'GPU', color:'#ca7826', light:'#ffbb70'}
+];
+const $ = id => document.getElementById(id);
+const environments = new Set(rows.map(row => row.env));
+const total = (row, mode) => Number(row[mode.key + '_total_s']);
+const fastest = row => modes.reduce((a,b) => total(row,a) <= total(row,b) ? a : b);
+$('overview').textContent = environments.size + ' 个环境 · ' + rows.length + ' 组配置中各模式最快的次数';
+for (const mode of modes) {
+  const count = rows.filter(row => fastest(row) === mode).length;
+  $('distribution').insertAdjacentHTML('beforeend', '<span style="flex:'+count+';background:'+mode.light+'"></span>');
+  $('legend').insertAdjacentHTML('beforeend', '<b style="--color:'+mode.light+'">'+mode.name+'　'+count+' 组</b>');
+}
+
+function network(row) {
+  if (row.arch === 'CNN') return 'CNN84 · 4 × 84 × 84';
+  if (row.arch === 'TCN') return 'TCN · '+row.depth+' 块 × '+row.width+' 通道';
+  const name = row.env === 'ALE/Seaquest-v5' ? 'MLP84' : 'MLP';
+  return name+' · '+row.depth+' 层 × '+row.width+' 单元';
+}
+
+function compare() {
+  const row = rows.find(r => r.case === $('net').value);
+  $('meta').textContent = '配置 '+row.case+'　·　'+Number(row.parameters).toLocaleString('zh-CN')+' 个参数';
+  const best = fastest(row);
+  const longest = Math.max(...modes.map(mode => total(row,mode)));
+  $('chart').replaceChildren();
+  $('metrics').replaceChildren();
+  for (const mode of modes) {
+    const time = total(row,mode);
+    const width = 100*time/longest;
+    $('chart').insertAdjacentHTML('beforeend',
+      '<div class="mode"><b>'+mode.name+'</b><div class="track"><div style="--color:'+mode.color+
+      ';width:'+width+'%"></div></div><strong>'+time.toFixed(3)+' 秒</strong></div>');
+    const value = (key, digits=3) => Number(row[mode.key+'_'+key]).toFixed(digits);
+    const tr = $('metrics').insertRow();
+    if (mode === best) tr.className = 'best';
+    for (const field of [mode.name, value('rollout_s'), value('learn_s'), value('min')+' – '+value('max'),
+                         value('rss_end_mib',1), value('gpu_peak_mib',1)]) {
+      tr.insertCell().textContent = field;
+    }
+  }
+  const differences = modes.filter(mode => mode !== best).map(mode => {
+    const saving = 100*(1-total(row,best)/total(row,mode));
+    return '比'+mode.name+'少用 '+saving.toFixed(1)+'% 的时间';
+  });
+  $('verdict').textContent = '本组'+best.name+'模式最快，'+differences.join('，')+'。';
+}
+
+function chooseEnv() {
+  const configs = rows.filter(row => row.env === $('env').value);
+  configs.sort((a,b) => a.arch.localeCompare(b.arch) || a.width-b.width || a.depth-b.depth);
+  $('net').replaceChildren(...configs.map(row => new Option(network(row),row.case)));
+  // 按原始计时顺序，默认展示此环境的基线网络。
+  $('net').value = rows.find(row => row.env === $('env').value).case;
+  compare();
+}
+for (const env of environments) $('env').add(new Option(env,env));
+$('env').onchange = chooseEnv;
+$('net').onchange = compare;
+chooseEnv();
+</script>
+</body>
+</html>

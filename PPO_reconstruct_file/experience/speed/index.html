@@ -1,0 +1,377 @@
+<!doctype html>
+<!-- 由 experience/build_reports.py 根据 README 和 CSV 生成。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>单环境 PPO 加速 · FreeRL</title>
+<style>
+:root{--ink:#102e3f;--teal:#007365;--line:#d9e5e8;--muted:#4e6878;--amber:#ae4726}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f8f8;color:var(--ink);font:16px/1.75 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--teal);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:3px solid #168ac6;outline-offset:3px}
+nav,main,footer{width:min(1180px,92%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+nav,.logo,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+nav{min-height:70px;font-size:15px;font-weight:600}
+nav a,aside a{color:var(--ink)}
+.logo{font-size:24px;gap:9px;margin-right:auto;letter-spacing:-.7px}
+h1,h2,h3,h4,p{margin:0}
+h1,h2,h3{line-height:1.4}
+h1{font-size:clamp(26px,3vw,39px);letter-spacing:-.04em;margin:8px 0 12px;text-wrap:balance}
+h2{font-size:24px}h3{font-size:20px;margin:28px 0 12px}
+.hero{display:grid;grid-template-columns:1fr auto;gap:6%;align-items:center;padding:32px 4%;background:#102e3f;color:white;border-radius:20px;margin:28px 0 20px}
+.kicker{font-size:13px;letter-spacing:2px;color:#57dfbf;font-weight:700}
+.hero p{font-size:15px;color:#dae8ed;max-width:48em}
+.hero code{color:white;background:#295465}
+.hero p strong{color:white}
+.stat{padding:0 28px 0 48px;border-left:1px solid #466374;color:#d2e5eb;font-size:14px}
+.stat b{display:block;color:#57dfbf;font-size:32px;letter-spacing:-.03em}
+.panel,article section{background:white;border:1px solid var(--line);border-radius:16px;padding:26px 3%;margin-bottom:18px}
+.row{flex-wrap:wrap}
+.row a,small,.muted,.controls,footer{font-size:14px}
+small,.muted,.controls,footer{color:var(--muted)}
+.controls{display:flex;gap:18px;align-items:end;margin:16px 0;flex-wrap:wrap}
+select,button{display:block;background:white;font:600 15px "Segoe UI","Microsoft YaHei",sans-serif;border:1px solid #bdcfd6;border-radius:8px;height:42px;padding:0 12px;color:var(--ink);cursor:pointer;margin-top:4px}
+select{min-width:152px;padding-right:24px}
+button{color:var(--teal)}
+select:hover,button:hover{border-color:var(--teal)}
+#verdict{padding:11px 16px;border-radius:8px;background:#eaf8f4;color:#06594e;margin:14px 0;font-weight:600}
+#chart{font-size:15px;display:grid;gap:8px}
+.track{height:16px;display:flex;background:#eef3f5;overflow:hidden;border-radius:4px;position:relative}
+.track i{display:block;background:#2775ae}
+.track i+ i{background:#00957e}
+.bar{display:grid;grid-template-columns:80px 1fr 114px;gap:14px;align-items:center}
+.bar strong,.pair strong,.pair span:not(:first-child){text-align:right}
+.pair{display:grid;grid-template-columns:62px 100px 100px 1fr 95px;gap:14px;align-items:center}
+.axis{text-align:center;white-space:nowrap}
+.pair .track:after{content:"";position:absolute;left:50%;width:1px;background:#6e8794;inset-block:0}
+.pair .track i{position:absolute;height:100%;background:#00957e}
+.pair .down i{background:#d37949}
+.down{color:var(--amber)}.up{color:var(--teal)}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.tags span{padding:3px 10px;background:#eff4f7;border-radius:6px;font-size:14px}
+.report{display:grid;grid-template-columns:200px minmax(0,1fr);gap:26px;margin:26px 0}
+aside{align-self:start;position:sticky;top:20px;font-size:15px}
+aside a{display:block;padding:6px 10px;border-radius:6px}
+aside a:hover{background:#def0eb;text-decoration:none}
+aside b{display:block;font-size:13px;color:var(--muted);letter-spacing:2px;padding:0 10px 8px}
+article section{padding:30px 4%;scroll-margin:16px;overflow-wrap:anywhere}
+article h2{border-bottom:1px solid var(--line);padding-bottom:14px}
+article p,article li{margin:14px 0}
+article ul,article ol{padding-left:1.4em}
+article a:not(.plot){border-bottom:1px solid #a8d4cf}
+article a[id]{display:block;scroll-margin:18px;border:0!important}
+.plot{cursor:zoom-in}
+img{display:block;width:100%;height:auto}
+code,pre{font:.93em/1.65 Consolas,"Microsoft YaHei",monospace}
+code{color:#006659;background:#eaf5f3;padding:2px 4px;border-radius:4px}
+pre{overflow:auto;padding:16px 18px;background:#163444;color:#f0f7f9;border-radius:10px}
+pre code{background:none;color:inherit;font-size:inherit;padding:0}
+.scroll{overflow:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.65}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #e4ecee;vertical-align:top;min-width:76px}
+th{background:#eaf3f4;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr:nth-child(even){background:#f8fbfb}
+tr:hover td{background:#edf8f5}
+td:first-child{font-weight:600;min-width:106px}
+td code{overflow-wrap:normal}
+footer{border-top:1px solid var(--line);padding:22px 0 40px}
+@media(max-width:940px){
+ .report{display:block;margin-top:16px}
+ aside{position:static;display:flex;flex-wrap:wrap;margin-bottom:14px}
+ aside b{display:none}
+ .stat{padding:0 0 0 20px}
+ .stat b{font-size:25px}
+ .controls{gap:12px}
+}
+@media(max-width:680px){
+ body{font-size:15px}
+ nav{font-size:14px;min-height:58px}
+ nav a:nth-child(2){display:none}
+ .logo{font-size:21px}
+ .hero{display:block;margin:14px 0;padding:20px 18px;border-radius:14px}
+ .hero p{font-size:14px}
+ .stat{padding:12px 0 0;border:none}
+ .stat b{display:inline-block;margin-right:10px;font-size:21px}
+ .stat{font-size:13px}
+ .axis{font-size:0}.axis:after{content:"−  0  +";font-size:12px}
+ h2{font-size:21px}h3{font-size:18px}
+ .panel,article section{padding:18px 14px}
+ .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ select{width:100%;min-width:0;font-size:14px;padding:0 4px}
+ .wide{grid-column:1/-1}
+ .row{gap:6px}
+ .bar{grid-template-columns:46px 1fr 84px;gap:5px}
+ .pair{grid-template-columns:34px 55px 55px 1fr 57px;gap:4px}
+ #chart,.muted,small,aside,.tags span{font-size:12px}
+ #verdict{font-size:14px;padding:10px}
+ aside a{padding:5px}
+ article table{min-width:580px}
+}
+@media(max-width:365px){.pair{grid-template-columns:30px 49px 49px 1fr 50px;gap:2px}#chart{font-size:11px}}
+</style>
+</head>
+<body id="top">
+<header><nav aria-label="主导航">
+<a class="logo" href="../../../index.html"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#47c8ac"/><path d="M6 22 L13 13 L18 17 L26 7 M6 26 H26" stroke="#102f36" stroke-width="2.5" fill="none"/><circle cx="26" cy="7" r="2.5" fill="#102f36"/></svg>FreeRL</a>
+<a href="README.md">README ↗</a><a href="../../../index.html#experiments">← 实验目录</a>
+</nav></header>
+<main>
+<div class="hero">
+<div>
+<div class="kicker">工程加速　 /　 CPU · 单环境</div>
+<h1>单环境 PPO 加速</h1><p>在相同网络、采样量和更新预算下，打开 <code>use_speed</code> 后，CartPole、Pendulum 和 BipedalWalker 的一次采样与更新平均省时 <strong>17.3%～28.9%</strong>。三项任务各测 10 对，30 对中加速版都更快。这里测的是单环境 CPU 训练，不包含在线评估、写日志和模型保存。</p>
+</div>
+<div class="stat"><b>30 / 30</b>首批配对检查一致</div>
+</div>
+<section class="panel" id="explore" hidden>
+<div class="row"><h2>每次迭代省在哪里？</h2><a download href="timings.csv">↓ 下载数据 CSV</a></div>
+<div class="controls">
+
+<label class="wide">环境<select id="env"></select></label>
+<label>训练种子<select id="seed"><option value="">全部种子</option></select></label>
+<label>计时范围<select id="stage"><option value="all">采样与更新</option><option value="roll">仅采样</option><option value="update">仅更新</option></select></label>
+
+
+</div>
+<div id="tags" class="tags"></div>
+<div id="chart"></div>
+<p id="verdict" aria-live="polite"></p>
+<div class="muted" id="note"></div>
+</section>
+<div class="report">
+<aside aria-label="文章目录"><b>阅读目录</b><a href="#part-1">1. 如何启用和检查</a>
+<a href="#part-2">2. 一次迭代能省下哪些计算</a>
+<a href="#part-3">3. 单环境配对测速</a>
+<a href="#part-4">4. 如何验证结果一致</a></aside>
+<article><section id="part-1"><h2>1. 如何启用和检查</h2>
+<p><a href="../../config.py">主配置</a> 默认开启 <code>use_speed</code>。<a href="../../PPO2.py">普通 PPO</a> 和 <a href="../trick/PPO2.py">Trick PPO</a> 都调用 <a href="adaptive_ppo.py">PPOAcceleration</a>。算法代码仍决定动作分布、优势和损失，加速组件负责在条件满足时减少重复计算。</p>
+<p>在 <code>PPO_reconstruct_file</code> 下，用同一环境、种子和预算运行下面两条命令。两次都会实际训练并保存模型，适合核对训练流程。要复核分阶段耗时，请看第 3 节的计时范围。</p>
+<pre><code class="language-powershell">python experience/speed/adaptive_ppo.py --env Pendulum-v1 --seed 0 --iterations 10 --device-mode cpu --num-envs 1 --use-speed
+python experience/speed/adaptive_ppo.py --env Pendulum-v1 --seed 0 --iterations 10 --device-mode cpu --num-envs 1 --baseline
+</code></pre>
+<p>两条命令都创建普通 PPO。开关打开和关闭时，输出分别在 <code>logs/speed/AdaptivePPO/</code> 和 <code>logs/speed/PPO/</code> 下的独立时间戳目录。<code>--baseline</code> 也可以写成 <code>--no-use-speed</code>。关闭它会保留算法、网络和训练预算。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>设备模式</th>
+<th>采样和评估推理</th>
+<th>更新</th>
+<th>打开加速后能用到什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cpu</code></td>
+<td>CPU</td>
+<td>CPU</td>
+<td>推理、动作、单环境组批及符合条件的 GAE 和 Adam 优化</td>
+</tr>
+<tr>
+<td><code>hybrid</code></td>
+<td>CPU</td>
+<td>GPU</td>
+<td>CPU 采样和评估可用，GPU 更新保留原实现</td>
+</tr>
+<tr>
+<td><code>cuda</code></td>
+<td>GPU</td>
+<td>GPU</td>
+<td>此 CPU 加速组件停用，环境本身仍在 CPU 上执行</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>怎样知道哪项生效？</strong> 在一次完整采样结束后、同一进程内查看下列字段。这里的三个标志只描述推理阶段。GAE、Adam 和单掩码有各自的条件。</p>
+<pre><code class="language-python">print(agent.speed.enabled)
+print(agent.speed.last_rollout_optimizations)
+# 例如 {'backbone': True, 'env_action': True, 'sample': True}
+</code></pre></section>
+<section id="part-2"><h2>2. 一次迭代能省下哪些计算</h2>
+<p>P4 每批与环境交互 2,048 次。每步都要决定一个动作，随后才会把整批样本交给学习端。先看每步重复的计算，再看每批的更新，容易找到最值得优化的部分。</p>
+<h3>采样和评估</h3>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>优化</th>
+<th>具体做法</th>
+<th>适用条件与边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>推理上下文</td>
+<td>在采样和评估期间使用 <code>torch.inference_mode()</code>，退出时恢复绑定</td>
+<td>CPU 且使用默认 FP32。训练反向传播走原网络</td>
+</tr>
+<tr>
+<td>MLP 主干</td>
+<td>预先识别各层，用 <code>F.linear</code>、激活和可选的 LayerNorm 执行前向，直接引用现有权重</td>
+<td>支持已知的 Sequential、Linear、NormedLinear 和 ReLU 或 Tanh。未知层、Dropout 或相关钩子使这项优化停用。CNN 编码器保留原实现</td>
+</tr>
+<tr>
+<td>高斯标准差</td>
+<td>对相同输出形状复用当前采样段内的标准差，更新后重新计算</td>
+<td>适用于标准差仅由全局 <code>log_std</code> 决定的连续 Actor。如果改成状态相关标准差，要停用或重新设计这个缓存</td>
+</tr>
+<tr>
+<td>动作采样</td>
+<td>分类分布走归一化、softmax 和 multinomial，高斯分布调用 <code>torch.normal</code></td>
+<td>仅接管参数和形状匹配的原生 Categorical 与 Normal。自定义分布沿用原采样方法。评估仍确定性选动作</td>
+</tr>
+<tr>
+<td>环境动作</td>
+<td>按动作空间复用整数转换、裁剪和缩放操作</td>
+<td>标准离散动作或一维有限边界的 FP32 Box。自定义转换保留原方法。连续策略缓冲区仍保存变换前的样本</td>
+</tr>
+</tbody>
+</table></div>
+<h3>组批与更新</h3>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>优化</th>
+<th>具体做法</th>
+<th>适用条件与边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单掩码存储</td>
+<td>单环境中仅保存并堆叠一次边界掩码，供 GAE 的两个参数共用</td>
+<td>采样端先补时间截断价值，并传入同一掩码对象。向量环境另用二维张量</td>
+</tr>
+<tr>
+<td>GAE 逆序递推</td>
+<td>克隆待累加项后，使用与 CPU 张量共享内存的 NumPy 视图，减少逐步调用 PyTorch 的开销</td>
+<td>FP32 的一维或二维输入，沿时间轴倒推，环境之间互不串联。其他情况使用张量递推</td>
+</tr>
+<tr>
+<td>融合 Adam</td>
+<td>将符合条件的 CPU Adam 参数组设为 <code>fused=True</code>，恢复断点后重新检查</td>
+<td>仅处理标准 Adam，需参数组支持 fused 且未启用 foreach。学习率、动量和梯度裁剪沿用训练代码</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>为什么可以共用掩码？</strong> 假设时间截断时奖励为 1，折扣为 0.99，重置前末状态的价值为 5。采样器把训练奖励写成 <code>1 + 0.99 × 5 = 5.95</code>，然后把两个掩码都置零。这样既不会再引用重置后的状态，也不会让下一回合的优势传回来。真实回报仍只计 1。若移除提前补值，就要重新区分终止与截断。</p>
+<p>一个单独的存储对照说明了局部优化的限度。两个版本都开启其他加速，仅将双掩码换为单掩码。2,048 条样本写入和组批的平均耗时从 <strong>2.693 ms 降至 2.133 ms</strong>，共测 200 对。Walker 整轮却从 702.10 ms 变为 705.21 ms，10 对里各快 5 次。单独省去一列掩码，不能据此推断整轮有稳定加速或进程内存减半。</p></section>
+<section id="part-3"><h2>3. 单环境配对测速</h2>
+<p>2026 年 12 月 23 日，Intel Core Ultra 9 275HX，PyTorch 2.9.1，单进程、单环境，绑定逻辑 CPU 2，PyTorch 计算线程和互操作线程均为 1。普通 P4 的 Actor 和 Critic 都用两层 128 单元 ReLU。每批 2,048 步，6 轮，每小批 256 条，共 48 次优化器更新。</p>
+<p><strong>每次迭代耗时，单位为毫秒。</strong> 每个环境先用种子 83 分别预热两个版本。训练种子 0～4 各从相同初始化开始测两对，先关后开、先开后关各一对。每个种子先对两次计时取平均，再汇总五个种子的均值和样本标准差。省时比例按两组均值计算。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>环境</th>
+<th style="text-align: right;">关闭加速</th>
+<th style="text-align: right;">开启加速</th>
+<th style="text-align: right;">省时</th>
+<th style="text-align: right;">开启更快</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CartPole-v1</td>
+<td style="text-align: right;">903.90 ± 22.84</td>
+<td style="text-align: right;">650.64 ± 68.51</td>
+<td style="text-align: right;">28.0%</td>
+<td style="text-align: right;">10 / 10</td>
+</tr>
+<tr>
+<td>Pendulum-v1</td>
+<td style="text-align: right;">879.34 ± 60.49</td>
+<td style="text-align: right;">625.04 ± 47.16</td>
+<td style="text-align: right;">28.9%</td>
+<td style="text-align: right;">10 / 10</td>
+</tr>
+<tr>
+<td>BipedalWalker-v3</td>
+<td style="text-align: right;">1394.84 ± 49.65</td>
+<td style="text-align: right;">1153.00 ± 60.89</td>
+<td style="text-align: right;">17.3%</td>
+<td style="text-align: right;">10 / 10</td>
+</tr>
+</tbody>
+</table></div>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>环境</th>
+<th style="text-align: right;">采样关闭 → 开启（ms）</th>
+<th style="text-align: right;">更新关闭 → 开启（ms）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CartPole-v1</td>
+<td style="text-align: right;">648.39 → 453.93</td>
+<td style="text-align: right;">255.51 → 196.71</td>
+</tr>
+<tr>
+<td>Pendulum-v1</td>
+<td style="text-align: right;">631.63 → 440.56</td>
+<td style="text-align: right;">247.71 → 184.48</td>
+</tr>
+<tr>
+<td>BipedalWalker-v3</td>
+<td style="text-align: right;">1141.98 → 971.74</td>
+<td style="text-align: right;">252.86 → 181.26</td>
+</tr>
+</tbody>
+</table></div>
+<p>采样从 <code>explore_env</code> 开始，包含环境交互、组批和批末估值。更新包含 <code>PPO_learn</code> 和清空缓冲区。每次都从新建模型测第一批，因此包含推理路径首次自检，排除创建环境和模型的用时。Walker 仅采样部分就花了约 1 秒，其中环境物理仿真仍需逐步执行。</p>
+<p><a href="timings.csv">逐次计时 CSV</a> 每行是一对，<code>first</code> 表示先测哪个版本。测试期间有其他进程运行，整机 CPU 占用约 38%～70%。文件中的 RSS 是计时结束时的进程工作集，不能当作峰值。未锁定 CPU 频率，绝对耗时会随机器和负载变化。以上数字只代表这次首批短测。</p></section>
+<section id="part-4"><h2>4. 如何验证结果一致</h2>
+<ul>
+<li><strong>运行时自检。</strong> 首次选择主干、采样器和动作转换时分别与原路径对照。测试在独立随机数上下文内执行，不调用真实环境的 <code>step()</code>。不支持的路径跳过加速，自检失败时该项回退并发出警告。</li>
+<li><strong>本次配对检查。</strong> 30 对均逐项核对了采样批中的状态、动作、学习奖励、掩码、批末估值、更新后的模型参数、Adam 状态和 PyTorch CPU 随机数状态，结果相同。这里只验证首批，不能保证长程训练或跨设备逐位一致。</li>
+<li><strong>修改算法时。</strong> 改 MLP 后检查 <code>backbone</code>，改概率分布后核对抽样结果、随机数消耗和 <code>log_prob</code>，改动作范围后检查环境实际收到的动作。修改截断处理时同时检查两个掩码。新结构可先关闭 <code>use_speed</code> 建立对照。</li>
+</ul>
+<p>在 <code>PPO_reconstruct_file</code> 目录运行 <a href="../../test_ppo_speed.py">共享加速回归测试</a>，覆盖离散与连续采样、分布切换、GAE、动作边界、异常清理和向量环境等路径。</p>
+<pre><code class="language-powershell">python -m unittest test_ppo_speed
+</code></pre>
+<p><a href="../../PPO2.py">普通 PPO</a> · <a href="../trick/PPO2.py">Trick PPO</a> · <a href="adaptive_ppo.py">共享加速组件</a> · <a href="../device_benchmark/index.html">设备模式对照</a> · <a href="../walker/index.html">Walker 控制变量实验</a></p>
+<p>更新网页时，安装 Python-Markdown 后从仓库根目录运行 <code>python PPO_reconstruct_file/experience/build_reports.py</code>。脚本读取两个专题的 README 和 CSV，只重新生成网页。</p></section></article>
+</div>
+</main>
+<footer><a href="../device_benchmark/index.html">CPU、GPU 与混合训练 ↗</a><a href="#top">返回顶部 ↑</a></footer>
+<script>
+const rows=[{"env":"CartPole-v1","seed":"0","first":"off","off_roll_ms":"653.589","off_update_ms":"238.433","off_cpu_pct":"50.3","off_rss_mib":"601.0","on_roll_ms":"408.446","on_update_ms":"159.802","on_cpu_pct":"41.7","on_rss_mib":"601.2"},{"env":"CartPole-v1","seed":"0","first":"on","off_roll_ms":"630.572","off_update_ms":"235.372","off_cpu_pct":"48.5","off_rss_mib":"601.8","on_roll_ms":"390.483","on_update_ms":"167.691","on_cpu_pct":"38.0","on_rss_mib":"601.0"},{"env":"CartPole-v1","seed":"1","first":"off","off_roll_ms":"637.594","off_update_ms":"283.643","off_cpu_pct":"56.0","off_rss_mib":"601.4","on_roll_ms":"475.25","on_update_ms":"322.188","on_cpu_pct":"69.8","on_rss_mib":"601.7"},{"env":"CartPole-v1","seed":"1","first":"on","off_roll_ms":"647.227","off_update_ms":"258.666","off_cpu_pct":"48.9","off_rss_mib":"601.7","on_roll_ms":"470.114","on_update_ms":"193.082","on_cpu_pct":"58.7","on_rss_mib":"601.3"},{"env":"CartPole-v1","seed":"2","first":"off","off_roll_ms":"642.266","off_update_ms":"260.177","off_cpu_pct":"52.5","off_rss_mib":"601.5","on_roll_ms":"420.431","on_update_ms":"179.466","on_cpu_pct":"52.1","on_rss_mib":"601.7"},{"env":"CartPole-v1","seed":"2","first":"on","off_roll_ms":"716.974","off_update_ms":"257.266","off_cpu_pct":"55.8","off_rss_mib":"601.6","on_roll_ms":"405.962","on_update_ms":"188.284","on_cpu_pct":"44.3","on_rss_mib":"601.2"},{"env":"CartPole-v1","seed":"3","first":"off","off_roll_ms":"642.522","off_update_ms":"242.918","off_cpu_pct":"46.1","off_rss_mib":"601.5","on_roll_ms":"582.501","on_update_ms":"192.667","on_cpu_pct":"60.4","on_rss_mib":"601.6"},{"env":"CartPole-v1","seed":"3","first":"on","off_roll_ms":"640.978","off_update_ms":"264.527","off_cpu_pct":"49.1","off_rss_mib":"601.8","on_roll_ms":"428.257","on_update_ms":"167.033","on_cpu_pct":"43.2","on_rss_mib":"601.6"},{"env":"CartPole-v1","seed":"4","first":"off","off_roll_ms":"662.937","off_update_ms":"266.364","off_cpu_pct":"51.8","off_rss_mib":"601.9","on_roll_ms":"471.327","on_update_ms":"204.515","on_cpu_pct":"55.5","on_rss_mib":"602.1"},{"env":"CartPole-v1","seed":"4","first":"on","off_roll_ms":"609.209","off_update_ms":"247.756","off_cpu_pct":"43.7","off_rss_mib":"601.7","on_roll_ms":"486.531","on_update_ms":"192.394","on_cpu_pct":"57.2","on_rss_mib":"601.3"},{"env":"Pendulum-v1","seed":"0","first":"off","off_roll_ms":"582.974","off_update_ms":"240.831","off_cpu_pct":"42.3","off_rss_mib":"600.1","on_roll_ms":"450.101","on_update_ms":"179.431","on_cpu_pct":"52.8","on_rss_mib":"602.1"},{"env":"Pendulum-v1","seed":"0","first":"on","off_roll_ms":"616.93","off_update_ms":"239.511","off_cpu_pct":"45.9","off_rss_mib":"600.7","on_roll_ms":"422.827","on_update_ms":"187.407","on_cpu_pct":"44.4","on_rss_mib":"601.9"},{"env":"Pendulum-v1","seed":"1","first":"off","off_roll_ms":"717.985","off_update_ms":"252.613","off_cpu_pct":"60.6","off_rss_mib":"602.3","on_roll_ms":"414.333","on_update_ms":"171.197","on_cpu_pct":"42.4","on_rss_mib":"602.3"},{"env":"Pendulum-v1","seed":"1","first":"on","off_roll_ms":"610.553","off_update_ms":"228.297","off_cpu_pct":"46.4","off_rss_mib":"600.8","on_roll_ms":"409.406","on_update_ms":"172.638","on_cpu_pct":"46.3","on_rss_mib":"602.2"},{"env":"Pendulum-v1","seed":"2","first":"off","off_roll_ms":"558.83","off_update_ms":"232.707","off_cpu_pct":"43.9","off_rss_mib":"600.5","on_roll_ms":"408.043","on_update_ms":"186.746","on_cpu_pct":"48.7","on_rss_mib":"602.4"},{"env":"Pendulum-v1","seed":"2","first":"on","off_roll_ms":"595.038","off_update_ms":"236.77","off_cpu_pct":"49.2","off_rss_mib":"600.9","on_roll_ms":"431.919","on_update_ms":"171.304","on_cpu_pct":"47.4","on_rss_mib":"602.2"},{"env":"Pendulum-v1","seed":"3","first":"off","off_roll_ms":"714.491","off_update_ms":"272.742","off_cpu_pct":"58.4","off_rss_mib":"600.5","on_roll_ms":"434.868","on_update_ms":"173.289","on_cpu_pct":"45.5","on_rss_mib":"602.4"},{"env":"Pendulum-v1","seed":"3","first":"on","off_roll_ms":"689.848","off_update_ms":"258.557","off_cpu_pct":"61.7","off_rss_mib":"601.1","on_roll_ms":"443.481","on_update_ms":"182.938","on_cpu_pct":"46.7","on_rss_mib":"602.2"},{"env":"Pendulum-v1","seed":"4","first":"off","off_roll_ms":"598.658","off_update_ms":"258.473","off_cpu_pct":"50.5","off_rss_mib":"600.7","on_roll_ms":"511.385","on_update_ms":"213.18","on_cpu_pct":"62.4","on_rss_mib":"602.7"},{"env":"Pendulum-v1","seed":"4","first":"on","off_roll_ms":"631.003","off_update_ms":"256.631","off_cpu_pct":"53.9","off_rss_mib":"601.1","on_roll_ms":"479.189","on_update_ms":"206.714","on_cpu_pct":"55.0","on_rss_mib":"602.5"},{"env":"BipedalWalker-v3","seed":"0","first":"off","off_roll_ms":"1249.38","off_update_ms":"279.305","off_cpu_pct":"50.9","off_rss_mib":"618.6","on_roll_ms":"1154.37","on_update_ms":"186.456","on_cpu_pct":"57.9","on_rss_mib":"619.1"},{"env":"BipedalWalker-v3","seed":"0","first":"on","off_roll_ms":"1108.337","off_update_ms":"239.69","off_cpu_pct":"41.8","off_rss_mib":"619.4","on_roll_ms":"926.522","on_update_ms":"199.106","on_cpu_pct":"45.1","on_rss_mib":"618.6"},{"env":"BipedalWalker-v3","seed":"1","first":"off","off_roll_ms":"1126.044","off_update_ms":"242.326","off_cpu_pct":"43.0","off_rss_mib":"619.0","on_roll_ms":"920.182","on_update_ms":"165.97","on_cpu_pct":"41.9","on_rss_mib":"619.3"},{"env":"BipedalWalker-v3","seed":"1","first":"on","off_roll_ms":"1066.958","off_update_ms":"276.321","off_cpu_pct":"45.9","off_rss_mib":"619.5","on_roll_ms":"967.404","on_update_ms":"175.661","on_cpu_pct":"44.8","on_rss_mib":"619.1"},{"env":"BipedalWalker-v3","seed":"2","first":"off","off_roll_ms":"1115.041","off_update_ms":"250.915","off_cpu_pct":"41.2","off_rss_mib":"616.9","on_roll_ms":"1000.857","on_update_ms":"179.647","on_cpu_pct":"46.4","on_rss_mib":"619.5"},{"env":"BipedalWalker-v3","seed":"2","first":"on","off_roll_ms":"1221.937","off_update_ms":"244.073","off_cpu_pct":"46.5","off_rss_mib":"619.5","on_roll_ms":"992.285","on_update_ms":"189.594","on_cpu_pct":"44.9","on_rss_mib":"619.2"},{"env":"BipedalWalker-v3","seed":"3","first":"off","off_roll_ms":"1121.795","off_update_ms":"244.943","off_cpu_pct":"44.6","off_rss_mib":"616.9","on_roll_ms":"870.923","on_update_ms":"171.317","on_cpu_pct":"40.5","on_rss_mib":"619.4"},{"env":"BipedalWalker-v3","seed":"3","first":"on","off_roll_ms":"1055.944","off_update_ms":"234.862","off_cpu_pct":"39.3","off_rss_mib":"619.5","on_roll_ms":"940.735","on_update_ms":"167.257","on_cpu_pct":"42.9","on_rss_mib":"619.2"},{"env":"BipedalWalker-v3","seed":"4","first":"off","off_roll_ms":"1178.959","off_update_ms":"261.044","off_cpu_pct":"47.8","off_rss_mib":"616.9","on_roll_ms":"976.914","on_update_ms":"190.885","on_cpu_pct":"47.6","on_rss_mib":"619.4"},{"env":"BipedalWalker-v3","seed":"4","first":"on","off_roll_ms":"1175.431","off_update_ms":"255.09","off_cpu_pct":"46.7","off_rss_mib":"619.5","on_roll_ms":"967.22","on_update_ms":"186.671","on_cpu_pct":"44.6","on_rss_mib":"619.2"}];
+const $=id=>document.getElementById(id);
+const avg=values=>values.reduce((s,v)=>s+v,0)/values.length;
+const fmt=x=>x.toFixed(2);
+const signed=x=>(x>0?'+':'')+fmt(x);
+function options(id,key,display=x=>x){
+  for(const value of new Set(rows.map(row=>row[key]))) $(id).add(new Option(display(value),value));
+}
+
+options('env','env');
+options('seed','seed',s=>'seed '+s);
+function draw(){
+  const subset=rows.filter(r=>r.env===$('env').value&&(!$('seed').value||r.seed===$('seed').value));
+  const stage=$('stage').value;
+  const value=(r,p,k)=>stage==='all'||stage===k?Number(r[p+'_'+k+'_ms']):0;
+  const total=(r,p)=>value(r,p,'roll')+value(r,p,'update');
+  const items=['off','on'].map(p=>({
+    name:p==='off'?'关闭':'开启',
+    roll:avg(subset.map(r=>value(r,p,'roll'))),update:avg(subset.map(r=>value(r,p,'update'))),
+    sum:avg(subset.map(r=>total(r,p)))
+  }));
+  const [off,on]=items, max=Math.max(off.sum,on.sum);
+  $('tags').innerHTML=[['roll','采样','#2775ae'],['update','更新','#007365']].filter(([k])=>stage==='all'||stage===k).map(([k,title,color])=>
+    '<span style="color:'+color+'">■ '+title+'　'+fmt(off[k])+' → '+fmt(on[k])+' ms</span>').join('');
+  $('chart').innerHTML=items.map(x=>'<div class="bar"><b>'+x.name+'</b><div class="track"><i style="width:'+100*x.roll/max+'%"></i><i style="width:'+100*x.update/max+'%"></i></div><strong>'+fmt(x.sum)+' ms</strong></div>').join('');
+  const saved=off.sum-on.sum;
+  const wins=subset.filter(r=>total(r,'on')<total(r,'off')).length;
+  $('verdict').textContent='开启后平均'+(saved>=0?'节省 ':'增加 ')+fmt(Math.abs(saved))+' ms（'+Math.abs(saved/off.sum*100).toFixed(1)+'%） · '+wins+' / '+subset.length+' 对用时更短';
+  $('note').textContent='每个种子交换顺序测两对，图中为所选记录的均值。每批 2,048 步，48 次梯度更新。评估和保存另计。';
+}
+
+
+for(const input of document.querySelectorAll('select')) input.onchange=draw;
+draw();$('explore').hidden=false;
+</script>
+</body>
+</html>

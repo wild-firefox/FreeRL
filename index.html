@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FreeRL · 强化学习实验目录</title>
+<style>
+:root{--ink:#122f40;--sea:#007967;--mint:#55ddbb;--line:#dbe6e6;--muted:#546e7b;--paper:#f5f8f8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif}
+main,nav,footer{width:min(1180px,92%);margin:auto}
+header{background:#fff;border-bottom:1px solid var(--line)}
+nav,.logo,.links,.actions,.bar,.filters,.top,.bottom,.row,footer{display:flex;align-items:center}
+nav,footer,.bar,.top,.bottom,.row{justify-content:space-between}
+nav{height:74px}
+a{text-decoration:none;color:inherit}
+.logo{gap:10px;font-size:25px;font-weight:750;letter-spacing:-1px}
+.links{gap:32px;font-weight:600;font-size:14px}
+.links a:hover,.plain:hover,footer a:hover{color:var(--sea);text-decoration:underline}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none;padding:0}
+:focus-visible{outline:3px solid #1698d6;outline-offset:4px}
+h1,h2,h3,p,figure{margin:0}
+.hero{margin:32px 0 38px;background:#102d39;color:#fff;border-radius:18px;display:grid;grid-template-columns:1.12fr 1fr;gap:4%;padding:38px 4%;align-items:center}
+.label{display:flex;align-items:center;gap:10px;font:600 12px/1.6 "Segoe UI",sans-serif;letter-spacing:1.5px;color:var(--mint)}
+.label::before{content:"";width:23px;height:2px;background:currentColor}
+.hero h2{font-size:clamp(25px,2.5vw,36px);letter-spacing:-.045em;line-height:1.35;margin:14px 0 12px}
+.hero p{color:#bcd1d7;max-width:31em;line-height:1.85}
+.actions{gap:23px;margin-top:24px;font-size:14px;font-weight:600}
+.primary{padding:10px 19px;background:var(--mint);border-radius:7px;color:#0c3540}
+.primary:hover{background:#96f4db}
+.secondary:hover{text-decoration:underline}
+figure{padding:0 4px;min-width:0}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#f6ffff;font-size:14px}
+.legend{display:flex;gap:13px;font-size:12px;color:#c9dfe6}
+.legend span:before{content:"";display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px;background:var(--mint)}
+.legend span+span:before{background:#ffbd72}
+.plot{width:100%;display:block;overflow:visible;margin-top:9px}
+.plot text{fill:#aec9d1;font:12px "Segoe UI",sans-serif}
+.note{text-align:right;color:#abc5cc;font-size:12px}
+section{scroll-margin-top:24px}
+h1,h2{letter-spacing:-.03em;font-size:28px;line-height:1.4}
+.search{display:flex;align-items:center;background:white;border:1px solid #c8d8db;border-radius:8px;padding:8px 13px;gap:9px;color:var(--muted)}
+input{border:0;background:none;width:238px;min-width:0;font-size:14px;outline:none}
+.search:focus-within{border-color:var(--sea);box-shadow:0 0 0 2px #00796725}input:focus-visible{outline:0}
+.filters{gap:6px;flex-wrap:wrap;margin:19px 0}
+.filters button{font-size:14px;border-radius:7px;padding:6px 14px;font-weight:600;color:var(--muted)}
+.filters button:hover{background:#dfefea}
+.filters [aria-pressed=true]{background:var(--ink);color:white}
+#count{margin-left:auto;color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{display:flex;flex-direction:column;align-items:stretch;text-align:left;border:1px solid var(--line);padding:22px 23px 17px;background:white;border-radius:13px;transition:border-color .18s,box-shadow .18s}
+.card:hover{border-color:#54af9f;box-shadow:0 4px 16px #143b4010}
+.card:hover .arrow{color:var(--sea);transform:translateX(2px)}
+.arrow{color:#6c8993;font-size:19px;line-height:1}
+.badge{display:grid;place-items:center;width:40px;height:40px;background:#e1f6ef;border-radius:11px;color:#007967}
+[data-kind="记忆与协作"] .badge{background:#e8effc;color:#375f9b}
+[data-kind="工程加速"] .badge{background:#fff0de;color:#995406}
+[data-kind="游戏"] .badge{background:#efe9fc;color:#7355a5}
+h3{font-size:19px;letter-spacing:-.02em;margin:15px 0 6px}
+.card p,.intro,dialog p{font-size:14px;color:var(--muted);line-height:1.8}
+.card p{flex:1;margin-bottom:20px}
+.bottom{padding-top:13px;border-top:1px solid #eaf0f0;font-size:12px;color:#5a7480;gap:5px}
+code{font:13px Consolas,monospace;color:var(--sea);overflow-wrap:anywhere}
+#library{margin:44px 0}
+.intro{margin:9px 0 18px}
+.algs{display:grid;grid-template-columns:repeat(3,1fr);border-radius:12px;border:1px solid var(--line);overflow:hidden;background:var(--line);gap:1px}
+.row{background:#fff;gap:14px;padding:13px 18px;font-size:14px}
+.row span{font-size:13px;color:var(--muted)}
+.row:hover{background:#ebfaf6;color:var(--sea)}
+footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding:24px 0 40px}
+dialog{border:0;padding:28px;border-radius:15px;color:var(--ink);width:min(510px,92%);box-shadow:0 25px 90px #0a253746}
+dialog::backdrop{background:#0b253b80}
+dialog h2{margin:16px 0 12px;font-size:24px}
+dialog p+p{margin-top:10px}
+dialog .actions{flex-wrap:wrap;color:var(--sea);gap:12px 18px}
+#close{width:32px;height:32px;background:var(--paper);border-radius:50%;font-size:20px}
+[hidden]{display:none!important}
+@media(max-width:940px){.grid,.algs{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{gap:3%;padding:28px 3%}.hero p{font-size:14px}figcaption{display:block}.hero h2{font-size:25px}.note{font-size:11px}}
+@media(max-width:740px){nav{height:62px}.links{gap:16px;font-size:13px}.logo{font-size:21px}.hero{margin:18px 0 26px;display:block;padding:24px}.hero h2{font-size:26px}.hero figure{margin-top:25px;max-width:520px}.bar{align-items:stretch;flex-direction:column;gap:13px}.search input{flex:1}.filters{gap:4px;margin:14px 0}.filters button{padding:6px 10px;font-size:13px}#count{font-size:12px}h1,h2{font-size:24px}.card{padding:18px}.actions{gap:17px}.links a:first-child{display:none}}
+@media(max-width:580px){.grid,.algs{grid-template-columns:1fr}.grid{gap:11px}.hero{padding:22px 18px}.hero h2{font-size:23px}.hero p{font-size:13px}.hero figure{padding:0}.plot text{font-size:15px}.note{font-size:11px}.filters button{padding:6px 8px}.card p{margin-bottom:13px}.badge{width:35px;height:35px}h3{margin-top:10px}.links{gap:12px}.bottom{flex-wrap:wrap}#count{width:100%;margin:6px 0 0}.algs{gap:1px}.row{padding:13px}.actions{flex-wrap:wrap}footer{gap:10px}}
+</style>
+</head>
+<body id="top">
+<header><nav aria-label="主导航">
+<a class="logo" href="#top"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#47c8ac"/><path d="M6 22 L13 13 L18 17 L26 7 M6 26 H26" stroke="#102f36" stroke-width="2.5" fill="none"/><circle cx="26" cy="7" r="2.5" fill="#102f36"/></svg>FreeRL</a>
+<div class="links"><a href="#experiments">实验目录</a><a href="#library">算法实现</a><a href="https://github.com/wild-firefox/FreeRL">GitHub ↗</a></div>
+</nav></header>
+<main>
+<section class="hero" aria-label="精选实验">
+<div>
+<div class="label">精选报告　 /　 PPO</div>
+<h2>怎样为不同环境选择 PPO 参数？</h2>
+<p>从 40 项任务中选出 6 个环境，用 306 条训练记录比较归一化、探索奖励、网络结构和采样方式。</p>
+<div class="actions"><a class="primary" href="PPO_reconstruct_file/experience/trick/index.html">阅读实验报告　→</a><a class="secondary" href="PPO_reconstruct_file/experience/trick/index.html#explore">打开交互实验台 ↗</a></div>
+</div>
+<figure>
+<figcaption><strong>Humanoid-v5 · 评估回报</strong><span class="legend"><span>P4 + ObsRMS</span><span>P4</span></span></figcaption>
+<!-- Trick data/runs.json 的 human 组。每个种子先取至多 50 次的后向均值，跨种子平均后从第 1 次起每 10 次取一点。 -->
+<svg class="plot" viewBox="0 0 470 184" role="img" aria-label="Humanoid-v5 上，加入观测归一化的曲线高于 P4 基线。横轴为更新次数，纵轴为评估回报。">
+<path stroke="#31515c" stroke-width="1" d="M43 14H456M43 60.7H456M43 107.3H456M43 154H456"/>
+<g text-anchor="end"><text x="34" y="18">6,000</text><text x="34" y="65">4,000</text><text x="34" y="111">2,000</text><text x="34" y="158">0</text></g>
+<g text-anchor="middle"><text x="43" y="174">0</text><text x="144.5" y="174">600</text><text x="246" y="174">1,200</text><text x="347.4" y="174">1,800</text><text x="449" y="174">2,400</text></g>
+<polyline fill="none" stroke="#ffbd72" stroke-width="2.6" stroke-linejoin="round" points="43.2,149.5 44.9,148.1 46.6,147.3 48.2,147.1 49.9,146.9 51.6,146.5 53.3,145.8 55.0,145.5 56.7,145.0 58.4,144.6 60.1,144.2 61.8,144.1 63.5,143.9 65.2,143.8 66.8,143.6 68.5,143.4 70.2,143.2 71.9,143.0 73.6,142.9 75.3,142.8 77.0,142.9 78.7,142.8 80.4,142.6 82.1,142.6 83.8,142.6 85.5,142.7 87.1,142.7 88.8,142.8 90.5,142.9 92.2,142.8 93.9,142.7 95.6,142.7 97.3,142.6 99.0,142.4 100.7,142.4 102.4,142.2 104.1,142.2 105.7,142.2 107.4,141.9 109.1,141.8 110.8,141.9 112.5,141.7 114.2,141.6 115.9,141.7 117.6,141.6 119.3,141.4 121.0,141.5 122.7,141.5 124.3,141.5 126.0,141.7 127.7,141.7 129.4,141.6 131.1,141.4 132.8,141.1 134.5,141.1 136.2,141.1 137.9,141.2 139.6,141.3 141.3,141.5 143.0,141.3 144.6,141.1 146.3,140.9 148.0,140.6 149.7,140.6 151.4,140.7 153.1,140.6 154.8,140.3 156.5,140.4 158.2,140.2 159.9,140.3 161.6,140.5 163.2,140.7 164.9,140.7 166.6,140.8 168.3,140.7 170.0,140.7 171.7,140.7 173.4,140.5 175.1,140.4 176.8,140.3 178.5,140.0 180.2,139.9 181.9,140.0 183.5,139.8 185.2,139.7 186.9,140.0 188.6,140.1 190.3,140.1 192.0,140.3 193.7,140.4 195.4,140.6 197.1,140.5 198.8,140.5 200.5,140.4 202.1,140.3 203.8,140.0 205.5,140.0 207.2,140.1 208.9,140.2 210.6,140.1 212.3,140.1 214.0,140.0 215.7,140.1 217.4,140.0 219.1,140.1 220.7,140.1 222.4,140.2 224.1,140.0 225.8,140.1 227.5,140.2 229.2,140.1 230.9,140.1 232.6,140.0 234.3,139.9 236.0,139.6 237.7,139.6 239.4,139.5 241.0,139.5 242.7,139.4 244.4,139.6 246.1,139.6 247.8,139.5 249.5,139.6 251.2,139.9 252.9,139.7 254.6,139.7 256.3,139.8 258.0,139.7 259.6,139.7 261.3,139.7 263.0,140.0 264.7,140.0 266.4,140.0 268.1,140.1 269.8,140.0 271.5,139.8 273.2,140.0 274.9,139.8 276.6,139.8 278.3,139.9 279.9,139.6 281.6,139.3 283.3,139.4 285.0,139.1 286.7,139.3 288.4,139.5 290.1,139.3 291.8,139.3 293.5,139.3 295.2,139.1 296.9,139.1 298.5,139.2 300.2,139.2 301.9,139.4 303.6,139.4 305.3,139.4 307.0,139.5 308.7,139.6 310.4,139.6 312.1,139.6 313.8,139.6 315.5,139.7 317.1,139.3 318.8,139.4 320.5,139.2 322.2,139.0 323.9,138.9 325.6,139.0 327.3,138.9 329.0,139.2 330.7,139.3 332.4,139.5 334.1,139.4 335.8,139.2 337.4,139.1 339.1,138.9 340.8,138.9 342.5,138.7 344.2,139.1 345.9,139.0 347.6,139.2 349.3,139.3 351.0,139.5 352.7,139.5 354.4,139.5 356.0,139.6 357.7,139.4 359.4,139.5 361.1,139.4 362.8,139.2 364.5,139.1 366.2,139.0 367.9,138.9 369.6,138.7 371.3,138.8 373.0,138.9 374.7,139.0 376.3,139.0 378.0,139.3 379.7,139.2 381.4,139.1 383.1,139.0 384.8,138.9 386.5,139.1 388.2,139.0 389.9,139.1 391.6,139.3 393.3,139.3 394.9,139.1 396.6,138.9 398.3,138.8 400.0,138.7 401.7,138.7 403.4,138.4 405.1,138.4 406.8,138.3 408.5,138.3 410.2,138.3 411.9,138.7 413.5,139.0 415.2,139.2 416.9,139.5 418.6,139.4 420.3,139.3 422.0,139.4 423.7,139.3 425.4,139.4 427.1,139.5 428.8,139.4 430.5,139.3 432.2,139.6 433.8,139.5 435.5,139.5 437.2,139.5 438.9,139.4 440.6,139.1 442.3,139.1 444.0,138.9 445.7,139.0 447.4,138.9 449.1,139.2 450.8,139.2 452.4,139.2 454.1,139.1 455.8,139.2"/>
+<polyline fill="none" stroke="#55ddbb" stroke-width="2.6" stroke-linejoin="round" points="43.2,148.3 44.9,146.2 46.6,145.3 48.2,144.7 49.9,144.1 51.6,143.7 53.3,143.1 55.0,142.9 56.7,142.6 58.4,142.6 60.1,142.4 61.8,142.2 63.5,141.8 65.2,141.4 66.8,140.6 68.5,139.9 70.2,139.3 71.9,138.7 73.6,138.3 75.3,138.0 77.0,137.9 78.7,137.1 80.4,135.8 82.1,134.7 83.8,133.2 85.5,130.7 87.1,129.0 88.8,126.9 90.5,124.1 92.2,120.8 93.9,116.5 95.6,112.5 97.3,108.6 99.0,106.2 100.7,103.0 102.4,100.8 104.1,97.7 105.7,96.5 107.4,94.4 109.1,93.2 110.8,92.4 112.5,91.2 114.2,87.7 115.9,83.9 117.6,81.2 119.3,78.2 121.0,76.5 122.7,74.1 124.3,73.2 126.0,72.0 127.7,71.2 129.4,67.2 131.1,65.9 132.8,62.9 134.5,61.1 136.2,58.3 137.9,58.1 139.6,55.3 141.3,54.4 143.0,51.9 144.6,50.1 146.3,49.2 148.0,49.7 149.7,50.0 151.4,50.2 153.1,50.0 154.8,47.9 156.5,47.5 158.2,46.1 159.9,47.2 161.6,47.6 163.2,48.8 164.9,48.8 166.6,48.5 168.3,45.5 170.0,44.6 171.7,43.6 173.4,43.3 175.1,43.7 176.8,45.8 178.5,48.8 180.2,50.0 181.9,51.0 183.5,51.2 185.2,49.4 186.9,47.3 188.6,47.2 190.3,45.9 192.0,45.6 193.7,46.1 195.4,46.9 197.1,47.3 198.8,48.7 200.5,49.5 202.1,49.7 203.8,47.9 205.5,45.9 207.2,44.5 208.9,41.9 210.6,41.0 212.3,41.7 214.0,42.4 215.7,42.8 217.4,42.7 219.1,42.2 220.7,41.9 222.4,41.0 224.1,39.2 225.8,39.6 227.5,39.2 229.2,39.0 230.9,38.2 232.6,38.6 234.3,40.3 236.0,41.3 237.7,42.8 239.4,46.4 241.0,47.5 242.7,50.9 244.4,53.7 246.1,54.6 247.8,57.3 249.5,59.4 251.2,57.6 252.9,53.5 254.6,51.6 256.3,48.1 258.0,46.7 259.6,43.8 261.3,45.7 263.0,46.1 264.7,46.7 266.4,48.5 268.1,51.7 269.8,51.7 271.5,48.0 273.2,48.1 274.9,47.2 276.6,48.6 278.3,48.8 279.9,50.3 281.6,47.0 283.3,44.1 285.0,41.7 286.7,36.4 288.4,34.7 290.1,36.1 291.8,39.2 293.5,36.5 295.2,39.6 296.9,44.0 298.5,51.5 300.2,54.0 301.9,61.3 303.6,65.8 305.3,69.8 307.0,72.1 308.7,77.9 310.4,76.0 312.1,76.7 313.8,77.6 315.5,73.8 317.1,66.0 318.8,64.8 320.5,66.5 322.2,65.6 323.9,59.9 325.6,58.2 327.3,56.0 329.0,52.2 330.7,47.3 332.4,51.4 334.1,53.5 335.8,53.8 337.4,53.1 339.1,53.2 340.8,47.6 342.5,45.4 344.2,43.4 345.9,42.6 347.6,44.6 349.3,48.6 351.0,52.1 352.7,56.2 354.4,56.2 356.0,58.8 357.7,55.1 359.4,55.9 361.1,54.6 362.8,55.5 364.5,50.9 366.2,52.2 367.9,47.5 369.6,50.9 371.3,55.1 373.0,58.7 374.7,59.4 376.3,60.5 378.0,59.4 379.7,60.2 381.4,61.7 383.1,66.2 384.8,65.1 386.5,61.2 388.2,56.8 389.9,52.3 391.6,49.5 393.3,47.2 394.9,46.3 396.6,44.1 398.3,42.3 400.0,35.5 401.7,40.2 403.4,40.6 405.1,42.4 406.8,44.8 408.5,46.9 410.2,43.8 411.9,40.7 413.5,40.9 415.2,40.6 416.9,44.9 418.6,45.6 420.3,50.8 422.0,49.1 423.7,47.4 425.4,45.5 427.1,43.7 428.8,40.2 430.5,40.3 432.2,41.0 433.8,46.2 435.5,51.8 437.2,54.7 438.9,57.6 440.6,59.3 442.3,53.9 444.0,49.1 445.7,51.6 447.4,54.5 449.1,54.5 450.8,55.7 452.4,60.7 454.1,65.1 455.8,61.4"/>
+</svg>
+<div class="note">策略更新次数　·　50 次滑动平均，5 个种子取均值</div>
+</figure>
+</section>
+<section id="experiments">
+<div class="bar">
+<h1>实验目录</h1>
+<label class="search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="query" type="search" placeholder="搜索实验、环境或目录名" aria-label="搜索实验、环境或目录名"></label>
+</div>
+<div class="filters" role="group" aria-label="实验分类"><button aria-pressed="true">全部</button><button aria-pressed="false">训练与评估</button><button aria-pressed="false">记忆与协作</button><button aria-pressed="false">工程加速</button><button aria-pressed="false">游戏</button><span id="count" role="status"></span></div>
+<div class="grid" id="cards"></div>
+<p id="empty" hidden>没有匹配的实验。<button class="plain" id="reset">清除筛选</button></p>
+<noscript>启用 JavaScript 可以筛选所有实验。也可直接查看 <a href="https://github.com/wild-firefox/FreeRL/tree/main/PPO_reconstruct_file/experience">GitHub 实验目录</a>。</noscript>
+</section>
+<section id="library">
+<h2>算法实现</h2>
+<p class="intro">按仓库目录查看训练入口和源码。带 ↗ 的链接在 GitHub 打开。</p>
+<div class="algs" id="algorithms"></div>
+</section>
+</main>
+<footer><span>FreeRL　 /　 强化学习实验目录</span><a href="#top">回到顶部 ↑</a></footer>
+<dialog id="detail" aria-labelledby="name">
+<div class="top"><code id="path"></code><button id="close" aria-label="关闭">×</button></div>
+<h2 id="name"></h2><p id="summary"></p><p id="description"></p><div class="actions" id="resources"></div>
+</dialog>
+<script>
+const root = 'PPO_reconstruct_file/experience/';
+const local = location.protocol === 'file:' || ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+const github = 'https://github.com/wild-firefox/FreeRL/';
+// 目录名与 experience 保持一致。目录尚未发布时保留简介，文件链接只在本地预览中出现。
+const projects = [
+  {id:'trick', kind:'训练与评估', title:'PPO 参数与训练技巧', tag:'6 个环境 · 交互报告',
+   text:'按任务查看各项技巧对回报和稳定性的影响，逐个种子与 P4 基线比较。',
+   more:'LunarLander BipedalWalker Humanoid MultiRoom DistShift Seaquest ObsRMS RewardRMS CNN',
+   icon:'M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11 M8 4v4h4V4zM14 10v4h4v-4zM6 16v4h4v-4z'},
+  {id:'walker',kind:'训练与评估', title:'BipedalWalker 消融实验',tag:'12 种配置 · 5 个种子',
+   text:'两足机器人怎样走得更稳？对照动作变换、熵奖励、学习率与轨迹分段。',
+   more:'每个模型更新 2,000 次，结束后在同一组 30 个地形上复评。先对每个种子取 30 个回合的平均值，再跨训练种子计算均值与样本标准差。P4 得到 288.23 ± 7.39。',
+   icon:'M3 21h18M4 17l4-7 5 3 5-9M14 4h4v4M6 17l4-2 4 3 6-6'},
+  {id:'benchmark',kind:'训练与评估',title:'跨环境基线',tag:'4 个任务 · P4',
+   text:'固定 PPO 的训练方法，在连续控制、网格导航与街机游戏中建立基准。',
+   more:'四个任务为 Humanoid-v5、MiniGrid MultiRoom N6、DistShift1 和 ALE Seaquest-v5。可对照单环境采 2,048 步与 8 个环境各采 256 步，单次更新使用的样本总数相同。',
+   files:[['实验说明','README.md'],['训练入口','train_benchmark.py']],published:true,
+   icon:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'},
+  {id:'temporal_ppo',kind:'记忆与协作',title:'时序与跨步记忆',tag:'7 个任务 · NoVel',
+   text:'隐藏速度后，堆叠观测、LSTM、指数记忆和矩阵记忆能补回多少信息？',
+   more:'在 CartPole-NoVel 和 Pendulum-NoVel 中遮蔽速度，并与五个其他任务对照。G1 按当前观测调整记忆保留率，G2 用键与查询来读写矩阵。两组均有独立的 Actor 和 Critic 记忆。',
+   files:[['实验说明','README.md'],['研究综述','research.md'],['测速数据','results/g2_budget.csv']],
+   icon:'M2 12h4l3-8 5 16 3-8h5M2 6h2M20 18h2'},
+  {id:'tcn_ppo',kind:'记忆与协作',title:'因果卷积与动作修正',tag:'24 帧 · TCN',
+   text:'让短期观测历史修正当前动作，检验历史信息能够改善哪些决策。',
+   more:'P4 的 Actor 保留当前帧路径。另一路因果 TCN 从最近 24 帧提取特征，对连续动作均值或离散动作的 logits 做受限修正。新回合用首帧填满窗口。',
+   files:[['实验说明','README.md'],['网络结构','tcn.py']],
+   icon:'M2 17h4v4H2zM10 17h4v4h-4zM18 17h4v4h-4zM6 10h4v3H6zM14 10h4v3h-4zM10 3h4v3h-4zM4 17l4-4 4 4 4-4 4 4M8 10l4-4 4 4'},
+  {id:'multi_ppo',kind:'记忆与协作',title:'多策略集成与蒸馏',tag:'独立集成 · 价值门控',
+   text:'比较多个策略独立探索、互相学习和有选择地向高价值策略学习。',
+   more:'区分两种预算。固定总采样量时，六个成员各分得单策略的六分之一。固定单成员更新次数时，三个成员合计消耗三倍采样量。两种结果分别解读。',
+   files:[['实验说明','README.md'],['蒸馏实现','distill.py']],
+   icon:'M9 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M2 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0M16 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0M10 8l-4 7M14 8l4 7M8 18h8'},
+  {id:'speed',kind:'工程加速',title:'单环境 PPO 加速',tag:'采样 · 更新',
+   text:'保持单环境采样和训练配置，检查加速前后的轨迹、优势和模型参数。',
+   more:'从采样和模型更新分别计时。对照时保持设备、网络和种子相同，并检查优化路径是否实际生效。修改策略分布后还要重新核对采样逻辑。',
+   icon:'M3 18a10 10 0 1 1 18 0H3zM12 14l5-6M5 12h2M12 5v2M17 12h2'},
+  {id:'device_benchmark',kind:'工程加速',title:'CPU、GPU 与混合训练',tag:'8 个环境 · 39 组配置',
+   text:'切换环境和网络规模，对比三种设备模式下的采样耗时、更新耗时和显存峰值。',
+   icon:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3'},
+  {id:'game',kind:'游戏',title:'Botzone 斗地主',tag:'行为克隆 · 自博弈',
+   text:'从合法出牌到完整对局，比较纯 PPO、模仿学习和自博弈训练。',
+   more:'让同一策略分别担任地主及两个农民位置。用独立发牌对照策略，配合本地对战和 Elo 检查版本变化。目录为 game/botzone_FightTheLandlord。',
+   files:[['实验说明','botzone_FightTheLandlord/README.md'],['阶段计划','botzone_FightTheLandlord/PLAN.md']],
+   icon:'M9 4h11v17H9zM6 5L2 6l4 14M14.5 8l3 4-3 4-3-4z'}
+];
+const $ = id => document.getElementById(id);
+const buttons = [...document.querySelectorAll('.filters button')];
+let category = '全部';
+function openDetails(p){
+  $('name').textContent=p.title;
+  $('path').textContent=root+p.id+'/';
+  $('summary').textContent=p.text;
+  $('description').textContent=p.more;
+  $('resources').replaceChildren();
+  for(const [title,file] of p.files){
+    const path=root+p.id+'/'+file;
+    if(!local&&!p.published)continue;
+    const image=file.endsWith('.png');
+    const link=document.createElement('a');
+    link.href=local||image ? path : github+'blob/main/'+path;
+    link.textContent=title+' ↗';
+    link.className='plain';link.target='_blank';link.rel='noopener';
+    $('resources').append(link);
+  }
+  if(!$('resources').childElementCount)$('resources').textContent='完整资料暂未公开';
+  $('detail').showModal();
+}
+$('close').onclick=()=>$('detail').close();
+$('detail').onclick=e=>{
+  const r=$('detail').getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('detail').close();
+};
+for(const p of projects){
+  const card=document.createElement(p.files?'button':'a');
+  card.className='card'; card.dataset.kind=p.kind;
+  if(p.files){card.onclick=()=>openDetails(p);card.setAttribute('aria-haspopup','dialog')}
+  else card.href=root+p.id+'/index.html';
+  card.innerHTML='<div class="top"><span class="badge"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" aria-hidden="true"><path d="'+p.icon+'"/></svg></span><span class="arrow" aria-hidden="true">↗</span></div><h3>'+p.title+'</h3><p>'+p.text+'</p><div class="bottom"><code>'+p.id+'/</code><span>'+p.tag+'</span></div>';
+  $('cards').append(card);
+}
+function filter(){
+  const terms=$('query').value.toLowerCase().trim().split(/\s+/);
+  let count=0;
+  projects.forEach((p,i)=>{
+    const content=[p.id,p.kind,p.title,p.tag,p.text,p.more].join(' ').toLowerCase();
+    const match=(category==='全部'||category===p.kind)&&terms.every(term=>content.includes(term));
+    $('cards').children[i].hidden=!match;
+    if(match)count++;
+  });
+  $('count').textContent=count+' / '+projects.length+' 个实验目录';
+  $('empty').hidden=count!==0;
+}
+for(const button of buttons)button.onclick=()=>{
+  category=button.textContent;
+  for(const b of buttons)b.setAttribute('aria-pressed',String(b===button));
+  filter();
+};
+$('query').oninput=filter;
+$('reset').onclick=()=>{$('query').value='';buttons[0].click();$('query').focus()};
+filter();
+const algorithms=[
+ ['PPO_reconstruct_file','PPO / TRPO / TRGPPO','重构与对照'],['PPO_file','PPO','基础实现'],['PPO_advance','PPO Advance','训练技巧'],
+ ['PPO_ddp','PPO DDP','分布式训练'],['REINFORCE_file','REINFORCE','策略梯度'],['DQN_file','DQN','价值学习'],
+ ['DDPG_file','DDPG','确定性策略'],['TD3_file','TD3','双 Critic'],['SAC_file','SAC','最大熵'],
+ ['MAPPO_file','MAPPO','多智能体'],['MADDPG_file','MADDPG','多智能体'],['MAAC_file','MAAC','注意力机制'],
+ ['GAIL_file','GAIL','模仿学习'],['ENVELOPE_MORL_file','Envelope','多目标优化'],['CEM_GD3PG_file','CEM-GD3PG','进化策略'],
+ ['GNN_RL','GNN-RL','图网络','TD3_ActionGNN.py'],['MAIL','MAIL','模仿学习','readme.md'],['PPO_reconstruct_file/validation','验证流程','实验设计','README.md']
+];
+for(const [dir,name,topic,file] of algorithms){
+  if(file&&!local)continue;
+  const link=document.createElement('a');
+  link.className='row';
+  link.href=file?dir+'/'+file:github+'tree/main/'+dir;
+  link.innerHTML='<b>'+name+'</b><span>'+topic+(file?' · 本地':' ↗')+'</span>';
+  $('algorithms').append(link);
+}
+</script>
+</body>
+</html>

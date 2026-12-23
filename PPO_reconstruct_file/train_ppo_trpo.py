@@ -18,16 +18,18 @@ ALGORITHMS = ("TRPO", "PPO")
 
 
 def train_one(env_id, algo, seed, num_episodes=None, agent_class=None, *, num_iterations=None, log_root="logs",
-              base_config=None, num_envs=None, use_speed=None):
+              base_config=None, num_envs=None, use_speed=None, device_mode=None):
     import torch
     from PPO2_utils import training_env
     is_ppo = algo in ('PPO', 'PPO_lr_decay')
     if base_config is None:
         base_config = PPO_COBFIG if is_ppo else LEGACY_PPO_CONFIG
     config = deepcopy(base_config)
+    if device_mode is not None:
+        config['device_mode'] = device_mode
     config.update(id=env_id, algo=algo, seed=seed, num_episodes=num_episodes)
     if log_root is not None:
-        config.update(log_dir=f"{log_root}/{env_id}/seed_{seed}", env_reproducible=False)
+        config.update(log_dir=f"{log_root}/{env_id}/seed_{seed}")
     if agent_class is None:
         if is_ppo:
             from PPO2 import PPO as agent_class
@@ -44,13 +46,12 @@ def train_one(env_id, algo, seed, num_episodes=None, agent_class=None, *, num_it
     else:
         # TRPO、TRGPPO 和历史消融保留原有的训练入口与各自的采样设置。
         config.update(num_envs=1, use_speed=False)
-    if not config['use_gpu']:
-        torch.set_num_threads(config['cpu_threads'])
+    torch.set_num_threads(config['cpu_threads'])
     # training_env 只在启动时设种子，后续 reset 沿用各自的随机序列。
     with training_env(config) as wrapper:
         agent = agent_class(config)  # 原构造函数使用同一个 seed 初始化 PyTorch 和 NumPy。
         config['agent_class'] = type(agent).__name__
-        print(f"device={agent.device} torch_threads={torch.get_num_threads()} "
+        print(f"rollout={agent.rollout_device} update={agent.device} torch_threads={torch.get_num_threads()} "
               f"class={config['agent_class']} use_speed={config['use_speed']} "
               f"num_envs={config['num_envs']} env_seeds={config['env_seeds']}", flush=True)
         budget = f"episodes={num_episodes}" if num_iterations is None else f"iterations={num_iterations}"
@@ -115,7 +116,7 @@ def main():
     modules = {algo: 'PPO2' if algo == "PPO" else "PPO2_trpo" for algo in args.algo or algorithms}
     if 'PPO' in modules:
         validate_ppo_arguments(parser, args, by_iteration=args.by_iteration)
-    success = run_batch(partial(train_one, num_envs=args.num_envs, use_speed=args.use_speed), modules,
+    success = run_batch(partial(train_one, num_envs=args.num_envs, use_speed=args.use_speed, device_mode=args.device_mode), modules,
                         {args.env: budgets[args.env]} if args.env else budgets,
                         [args.seed] if args.seed is not None else SEEDS, args.workers,
                         by_iteration=args.by_iteration,

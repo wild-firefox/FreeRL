@@ -18,7 +18,7 @@ from experience.trick.components.vec_env import VectorEnv
 
 def sample_agent(**switches):
     cfg = deepcopy(PPO_COBFIG)
-    cfg.update(use_gpu=False, seed=0, discrete=True, s_dim=1, a_dim=3,
+    cfg.update(device_mode='cpu', seed=0, discrete=True, s_dim=1, a_dim=3,
                tricks=dict(BASE_SWITCHES, num_envs=3, **switches))
     cfg['PPO'].update(horizon=6, gamma=0.5, lam=0.5)
     agent = PPO(cfg)
@@ -34,7 +34,6 @@ def example_env():
     env = VectorEnv.__new__(VectorEnv)
     env.num_envs = 3
     env.device = torch.device('cpu')
-    env.normalize = False
     env.actions = gym.spaces.Discrete(3)
     end = np.array([False, False, True])
     limit = np.array([False, True, True])
@@ -89,6 +88,7 @@ class VectorTests(unittest.TestCase):
         self.assertEqual(batch['actions'].tolist(), [0, 1, 2, 0, 1, 2])
         self.assertEqual(batch['rewards'].tolist(), [[1., 4., 1.], [1., 1., 1.]])
         self.assertEqual(batch['states'].flatten().tolist(), [0., 0., 0., 2., 77., 88.])
+        self.assertNotIn('old_log_probs', batch)
         adv, ret = agent.GAE(batch['rewards'], batch['states'].view(2, 3),
                              batch['masks_1'], batch['masks_2'], 0.5, 0.5,
                              last_value=agent.state.flatten())

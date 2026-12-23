@@ -20,6 +20,7 @@ import numpy as np
 from torch import nn
 import copy
 from contextlib import closing, ExitStack
+from PPO2_utils import get_devices, make_rollout_model, prepare_update, sync_rollout_model
 from PPO2_utils import mlp, Memory, gymEnvWrapper, resume_scalar_writer, online_eval_env
 from torch.distributions import Normal, Categorical
 
@@ -133,13 +134,14 @@ class PPO:
         self.learn_iterations = 0  # 每完整执行一次 PPO_learn 加 1
         self.max_reward = -float('inf')
 
-        self.device = torch.device("cuda" if torch.cuda.is_available() and config.get('use_gpu', False) else "cpu")
+        self.rollout_device, self.device = get_devices(config)
         
         self.P_model = PolicyModel(config).to(self.device)
         self.P = self.P_model.P
         self.V = self.P_model.V
         self.pi = self.P_model.pi
         self.value = self.P_model.value
+        self.rollout_model = make_rollout_model(self)
         
         ## 优化器
         # 优化器写成一个但是分别设置两个lr
@@ -173,6 +175,7 @@ class PPO:
 
         self.P.load_state_dict(checkpoint['P_state_dict'])
         self.V.load_state_dict(checkpoint['V_state_dict'])
+        sync_rollout_model(self)
         self.optim.load_state_dict(checkpoint['optim_state_dict'])
         torch.set_rng_state(checkpoint['cpu_rng_state'])
         if torch.cuda.is_available() and checkpoint.get('cuda_rng_state') is not None:
@@ -265,6 +268,7 @@ class PPO:
         return advantages, returns # [batch,1] ,[batch,1]
     
     def PPO_learn(self,batch,last_value=None):
+        batch, last_value = prepare_update(self, batch, last_value)
         batch_states = batch['states'] # [batch, s_dim]
         batch_actions = batch['actions'] # [batch, a_dim] or [batch,1] for discrete
         rewards = batch['rewards']  # [batch, ]
@@ -272,8 +276,10 @@ class PPO:
         with torch.no_grad():
             value = self.value(batch_states).squeeze(-1)
             old_dist = self.pi(batch_states, return_dist=True)
-            # 区分离散/连续 计算旧log_prob
-            if self.config.get('discrete', False):
+            # 混合模式使用采样端的旧动作概率，完整分布仍供 KL 或裁剪边界计算。
+            if 'old_log_probs' in batch:
+                p_log_probs = batch['old_log_probs']
+            elif self.config.get('discrete', False):
                 # batch_actions 存的是 int 或 1D 张量，转换为 long
                 acts = batch_actions.view(-1).long()
                 p_log_probs = old_dist.log_prob(acts).unsqueeze(-1)  # [batch,1]
@@ -345,6 +351,7 @@ class PPO:
                 self.optim.step()
 
         self.learn_iterations += 1
+        sync_rollout_model(self)
 
     
     def _init_logging(self ,resume: bool = False, start_iteration: int =0):
@@ -407,7 +414,7 @@ class PPO:
             # 与环境交互一步
             state_tensor = torch.as_tensor(self.state, dtype=torch.float32)
             # 离散索引由 wrapper 转成整数，连续动作仍由 wrapper 缩放。
-            action = self.pi(state_tensor.unsqueeze(0)).detach().reshape(-1)
+            action = self.rollout_model.pi(state_tensor.unsqueeze(0)).detach().reshape(-1)
             next_state, reward, done, info = env_wrapper.step(self.state, self.env_action(action))
 
             mask_1 = 1.0 - info['terminate']
@@ -419,7 +426,7 @@ class PPO:
                 # 时间截断仍需 bootstrap。先计入截断末状态的价值，避免 GAE 使用 reset 后的状态。 给计算GAE时 使用 values[t + 1] 的做法 打的补丁，避免V[t+1]取到reset 后的状态
                 # PPO_file\PPO.py 的计算GAE的方法 不需要这个补丁, 因为 保存了每一步真实的 s_，可直接计算 critic(s_) 当前这样做的方法是节省内存
                 with torch.no_grad():
-                    learn_reward = reward + self.config['PPO']['gamma'] * self.value(next_state).squeeze(-1)
+                    learn_reward = reward + self.config['PPO']['gamma'] * self.rollout_model.value(next_state).squeeze(-1)
                 mask_1 = torch.zeros_like(mask_1)
                 mask_2 = torch.zeros_like(mask_2)  # GAE 在段末停止，环境只在回合结束后 reset
             self.memory.push(state_tensor, action, learn_reward, mask_1, mask_2)
@@ -445,11 +452,11 @@ class PPO:
             if len(self.memory) == self.horizon:
                 mem = self.memory.sample()
                 batch = {
-                    'states': torch.stack(mem.state).to(self.device),
-                    'actions': torch.stack(mem.action).to(self.device),
-                    'rewards': torch.stack(mem.reward).to(self.device),
-                    'masks_1': torch.stack(mem.mask_1).to(self.device),
-                    'masks_2': torch.stack(mem.mask_2).to(self.device),
+                    'states': torch.stack(mem.state).to(self.rollout_device),
+                    'actions': torch.stack(mem.action).to(self.rollout_device),
+                    'rewards': torch.stack(mem.reward).to(self.rollout_device),
+                    'masks_1': torch.stack(mem.mask_1).to(self.rollout_device),
+                    'masks_2': torch.stack(mem.mask_2).to(self.rollout_device),
                 }
                 return batch
 
@@ -540,7 +547,7 @@ class PPO:
                 if batch is None:
                     break
 
-                last_value = self.value(torch.as_tensor(self.state, dtype=torch.float32).unsqueeze(0)).squeeze().to(self.device)
+                last_value = self.rollout_model.value(torch.as_tensor(self.state, dtype=torch.float32).unsqueeze(0)).squeeze().to(self.rollout_device)
                 self.PPO_learn(batch, last_value)
                 if not self.config.get('discrete', False):
                     raw = batch['actions']
@@ -562,12 +569,10 @@ class PPO:
         if for_best_model_eval:
             best_model_path = best_model_path if best_model_path is not None else os.path.join(self.config["log_dir"] , 'model_best.pth')
             self.load_model(best_model_path)
-            env_wrapper.reproducible = False  # 评估最好模型时不固定随机种子
         
         if for_eval_data:
             states = []
             actions = []
-            env_wrapper.reproducible = False 
         
         total_reward = []
         total_step = []
@@ -580,7 +585,7 @@ class PPO:
             while not done:
 
                 state_tensor = torch.as_tensor(state, dtype=torch.float32).unsqueeze(0)
-                action = self.pi(state_tensor,return_mean=True).squeeze(0).detach()
+                action = self.rollout_model.pi(state_tensor,return_mean=True).squeeze(0).detach()
                 if for_eval_data:
                     states.append(state.cpu().numpy())  
                     actions.append(action.cpu().numpy())
@@ -610,8 +615,7 @@ if __name__ == "__main__":
     直接专用终端运行
     FreeRL> python PPO_reconstruct_file/experience/walker/PPO2_walker.py
     '''
-    if not PPO_COBFIG['use_gpu']:
-        torch.set_num_threads(PPO_COBFIG['cpu_threads'])
+    torch.set_num_threads(PPO_COBFIG['cpu_threads'])
 
     
 

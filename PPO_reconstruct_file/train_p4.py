@@ -25,7 +25,7 @@ def main():
         batch_name = 'batch_P4'
     if args.env:
         budgets = {args.env: TRAIN_ITERATIONS[args.env]}
-    launch = partial(train_one, base_config=PPO_COBFIG, num_envs=args.num_envs, use_speed=args.use_speed)
+    launch = partial(train_one, base_config=PPO_COBFIG, num_envs=args.num_envs, use_speed=args.use_speed, device_mode=args.device_mode)
     ok = run_batch(launch, modules, budgets, P4_TRAIN_SEEDS, args.workers,
                    by_iteration=True, batch_name=batch_name, report_all=True)
     return 0 if ok else 1

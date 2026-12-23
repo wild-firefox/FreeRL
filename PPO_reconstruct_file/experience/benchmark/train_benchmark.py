@@ -43,12 +43,14 @@ def report_distshift_transfer(agent):
     tmp.replace(run_dir / 'extra_eval.json')
 
 
-def train_one(env_id, algo, seed, *, agent_class, log_root, num_iterations, num_envs=None, use_speed=None):
+def train_one(env_id, algo, seed, *, agent_class, log_root, num_iterations, num_envs=None, use_speed=None, device_mode=None):
     import torch
     from experience.benchmark.benchmark_envs import make_env_from_config
     from PPO2_utils import training_env
 
     cfg = deepcopy(PPO_COBFIG)
+    if device_mode is not None:
+        cfg['device_mode'] = device_mode
     torch.set_num_threads(cfg['cpu_threads'])
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)
@@ -63,7 +65,7 @@ def train_one(env_id, algo, seed, *, agent_class, log_root, num_iterations, num_
     with training_env(cfg, make_env_from_config) as training:
         # online_eval_env 始终创建独立单环境。网络输入和输出维度也以一个环境为准。
         agent = agent_class(cfg)
-        print(f"{env_id} seed={seed} class={cfg['agent_class']} device={agent.device} "
+        print(f"{env_id} seed={seed} class={cfg['agent_class']} rollout={agent.rollout_device} update={agent.device} "
               f"use_speed={cfg['use_speed']} num_envs={cfg['num_envs']} env_seeds={cfg['env_seeds']} iterations={num_iterations}", flush=True)
         agent.train(training, num_iterations=num_iterations, make_eval_env=make_env_from_config)
         if env_id == 'MiniGrid-DistShift1-v0':
@@ -89,7 +91,7 @@ def main():
     seeds = BENCHMARK_SEEDS if args.seed is None else (args.seed,)
     name = f'batch_P4_Seaquest_{SEAQUEST_FRAME_SIZE}' if args.env == 'ALE/Seaquest-v5' else 'batch_P4'
     name += f"_{'AdaptivePPO' if args.use_speed else 'PPO'}_n{args.num_envs}"
-    launch = partial(train_one, num_envs=args.num_envs, use_speed=args.use_speed)
+    launch = partial(train_one, num_envs=args.num_envs, use_speed=args.use_speed, device_mode=args.device_mode)
     # 继续使用 PPO 作为算法名，保持原有目录和三项评估的格式。
     ok = run_batch(launch, {'PPO': 'PPO2'}, budgets, seeds, args.workers,
                    by_iteration=True, batch_name=name, project_dir=BENCHMARK_DIR, report_all=True)

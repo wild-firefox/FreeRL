@@ -25,13 +25,16 @@ def read(file):
 
 
 def validate(folder, algo, seed, n, previous=False):
+    from PPO2_utils import device_mode
+
     cfg = read(folder/'config.json')
+    cfg['device_mode'] = device_mode(cfg)
     metrics = read(folder/'ppo_metrics.json')
     transfer = read(folder/'extra_eval.json')
     expected = dict(id=ENV, algo='PPO' if previous else algo, seed=seed,
                     num_iterations=n, s_dim=984, a_dim=7, discrete=True,
                     PPO={**PPO_COBFIG['PPO'], **PPO_OVERRIDES.get(algo,{})})
-    for k in ['use_gpu','cpu_threads','env_reproducible','normalize_obs','iteration_eval','squash_gaussian_action']:
+    for k in ['device_mode','cpu_threads','iteration_eval','squash_gaussian_action']:
         expected[k] = PPO_COBFIG[k]
     for k,value in expected.items():
         if cfg[k]!=value:
